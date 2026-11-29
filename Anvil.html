@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anvil — Apple Keynote Effect</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #17181d 0%, #0b0c0f 70%, #070709 100%);
+      color: #f5f5f7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Keynote slide container — anchors landing zone to bottom of viewport */
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 28px 10px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .cards-row {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: clamp(18px, 3vw, 40px);
+      width: 100%;
+      max-width: 960px;
+    }
+
+    .shake-wrap {
+      position: relative;
+      width: clamp(160px, 22vw, 240px);
+      aspect-ratio: 1 / 1;
+      will-change: transform;
+    }
+
+    /* Dual-layer volumetric smoke canvases for true 3D depth around the object */
+    .smoke-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #smokeBack {
+      z-index: 1;
+    }
+
+    #smokeFront {
+      z-index: 5;
+    }
+
+    /* Skeuomorphic CNC-machined solid metal cube (hidden until first drop so zero initial flicker) */
+    .anvil-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      background:
+        repeating-linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.035) 0px,
+          rgba(255, 255, 255, 0.035) 1px,
+          rgba(0, 0, 0, 0.04) 1px,
+          rgba(0, 0, 0, 0.04) 3px
+        ),
+        linear-gradient(
+          145deg,
+          #7b808b 0%,
+          #4e535e 18%,
+          #30343d 46%,
+          #1c1f26 78%,
+          #2c303a 100%
+        );
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow:
+        inset 0 2px 1px rgba(255, 255, 255, 0.52),
+        inset 2px 0 2px rgba(255, 255, 255, 0.2),
+        inset -2px 0 3px rgba(0, 0, 0, 0.65),
+        inset 0 -4px 5px rgba(0, 0, 0, 0.8),
+        0 26px 55px rgba(0, 0, 0, 0.88),
+        0 6px 14px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transform: translateY(-120vh);
+      will-change: transform, opacity;
+      overflow: hidden;
+    }
+
+    /* Machined inner bevel plate */
+    .anvil-box::before {
+      content: "";
+      position: absolute;
+      inset: 11px;
+      border-radius: 10px;
+      background:
+        radial-gradient(circle at 28% 18%, rgba(255, 255, 255, 0.16), transparent 55%),
+        linear-gradient(160deg, #3c404a 0%, #24272f 52%, #181a20 100%);
+      border: 1px solid rgba(0, 0, 0, 0.55);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.2),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.65),
+        0 1px 0 rgba(255, 255, 255, 0.14);
+      pointer-events: none;
+    }
+
+    /* Diagonal metallic sheen */
+    .anvil-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        125deg,
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(255, 255, 255, 0.04) 26%,
+        transparent 48%,
+        rgba(0, 0, 0, 0.22) 100%
+      );
+      pointer-events: none;
+    }
+
+    /* Recessed corner machine screws */
+    .bolt {
+      position: absolute;
+      z-index: 2;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #8e94a0 0%, #434752 55%, #1c1e24 100%);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.45),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.8),
+        0 1px 2px rgba(0, 0, 0, 0.85),
+        0 0 0 1.5px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .bolt::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 2px;
+      right: 2px;
+      height: 1.5px;
+      background: rgba(12, 13, 16, 0.85);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22);
+      transform: translateY(-50%) rotate(-32deg);
+    }
+
+    .bolt--tl { top: 18px; left: 18px; }
+    .bolt--tr { top: 18px; right: 18px; }
+    .bolt--bl { bottom: 18px; left: 18px; }
+    .bolt--br { bottom: 18px; right: 18px; }
+
+    .anvil-box__num {
+      position: relative;
+      z-index: 2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: rgba(15, 16, 20, 0.82);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .anvil-box__label {
+      position: relative;
+      z-index: 2;
+      font-size: clamp(20px, 2.2vw, 28px);
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #16181e;
+      text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.34),
+        0 -1px 1px rgba(0, 0, 0, 0.85);
+    }
+
+    .anvil-box__spec {
+      position: relative;
+      z-index: 2;
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      color: rgba(215, 220, 230, 0.42);
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.7);
+    }
+
+    /* Top-right parameter control panel */
+    .controls {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 30;
+      width: 256px;
+      border-radius: 14px;
+      background: rgba(18, 19, 24, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      font-size: 12px;
+    }
+
+    .controls__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .controls__title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(245, 245, 247, 0.82);
+    }
+
+    .controls__toggle {
+      background: none;
+      border: none;
+      color: rgba(245, 245, 247, 0.55);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .controls__toggle:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .controls__body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .controls.is-collapsed .controls__body {
+      display: none;
+    }
+
+    .controls.is-collapsed .controls__head {
+      border-bottom: none;
+    }
+
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: rgba(245, 245, 247, 0.68);
+    }
+
+    .ctrl-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #ffffff;
+    }
+
+    .ctrl-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .ctrl-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f5f5f7;
+      border: 2px solid #0b0c0f;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease;
+    }
+
+    .ctrl-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .ctrl-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f5f5f7;
+      border: 2px solid #0b0c0f;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    .ctrl-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .ctrl-btn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f5f5f7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .ctrl-btn--primary {
+      background: rgba(255, 255, 255, 0.9);
+      border-color: transparent;
+      color: #0b0c0f;
+      font-weight: 600;
+    }
+
+    .ctrl-btn--primary:hover {
+      background: #ffffff;
+    }
+
+    /* Thunder lightning checkbox row */
+    .ctrl-check {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      cursor: pointer;
+      font-size: 11px;
+      color: rgba(224, 242, 254, 0.92);
+    }
+
+    .ctrl-check input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Atmospheric electric-blue sky flash overlay */
+    .lightning-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: radial-gradient(
+        circle at var(--lx, 50%) 25%,
+        rgba(125, 211, 252, 0.34) 0%,
+        rgba(37, 99, 235, 0.18) 38%,
+        rgba(15, 23, 42, 0) 75%
+      );
+      opacity: 0;
+      will-change: opacity;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="lightning-flash" id="lightningFlash" aria-hidden="true"></div>
+  <canvas class="smoke-layer" id="smokeBack" aria-hidden="true"></canvas>
+
+  <main class="stage" id="stage">
+    <div class="cards-row" id="cardsRow">
+      <div class="shake-wrap">
+        <div class="anvil-box">
+          <span class="bolt bolt--tl"></span>
+          <span class="bolt bolt--tr"></span>
+          <span class="bolt bolt--bl"></span>
+          <span class="bolt bolt--br"></span>
+          <span class="anvil-box__num">UNIT 01</span>
+          <span class="anvil-box__label">FE-56</span>
+          <span class="anvil-box__spec">420 KG</span>
+        </div>
+      </div>
+      <div class="shake-wrap">
+        <div class="anvil-box">
+          <span class="bolt bolt--tl"></span>
+          <span class="bolt bolt--tr"></span>
+          <span class="bolt bolt--bl"></span>
+          <span class="bolt bolt--br"></span>
+          <span class="anvil-box__num">UNIT 02</span>
+          <span class="anvil-box__label">TI-64</span>
+          <span class="anvil-box__spec">480 KG</span>
+        </div>
+      </div>
+      <div class="shake-wrap">
+        <div class="anvil-box">
+          <span class="bolt bolt--tl"></span>
+          <span class="bolt bolt--tr"></span>
+          <span class="bolt bolt--bl"></span>
+          <span class="bolt bolt--br"></span>
+          <span class="anvil-box__num">UNIT 03</span>
+          <span class="anvil-box__label">CR-18</span>
+          <span class="anvil-box__spec">540 KG</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <canvas class="smoke-layer" id="smokeFront" aria-hidden="true"></canvas>
+
+  <!-- Parameter Control Panel -->
+  <aside class="controls" id="controlsPanel" aria-label="Animation parameters">
+    <div class="controls__head">
+      <span class="controls__title">Anvil Controls</span>
+      <button type="button" class="controls__toggle" id="toggleControls" aria-expanded="true"
+        title="Collapse panel">−</button>
+    </div>
+    <div class="controls__body">
+      <label class="ctrl-row">
+        <span class="ctrl-label">
+          <span>Smoke Density</span>
+          <span class="ctrl-val" id="valDensity">1.0×</span>
+        </span>
+        <input class="ctrl-slider" type="range" id="ctrlDensity" min="0.2" max="2.5" step="0.1" value="1.0" />
+      </label>
+
+      <label class="ctrl-row">
+        <span class="ctrl-label">
+          <span>Gravity</span>
+          <span class="ctrl-val" id="valGravity">4.0</span>
+        </span>
+        <input class="ctrl-slider" type="range" id="ctrlGravity" min="1" max="5" step="0.5" value="4" />
+      </label>
+
+      <label class="ctrl-row">
+        <span class="ctrl-label">
+          <span>Drop Speed</span>
+          <span class="ctrl-val" id="valSpeed">1.0×</span>
+        </span>
+        <input class="ctrl-slider" type="range" id="ctrlSpeed" min="0.4" max="2.5" step="0.1" value="1.0" />
+      </label>
+
+      <label class="ctrl-row">
+        <span class="ctrl-label">
+          <span>Stagger</span>
+          <span class="ctrl-val" id="valStagger">2.00s</span>
+        </span>
+        <input class="ctrl-slider" type="range" id="ctrlStagger" min="0" max="3.0" step="0.1" value="2.0" />
+      </label>
+
+      <label class="ctrl-row">
+        <span class="ctrl-label">
+          <span>Smoke Spread</span>
+          <span class="ctrl-val" id="valSpread">1.0×</span>
+        </span>
+        <input class="ctrl-slider" type="range" id="ctrlSpread" min="0.5" max="2.0" step="0.1" value="1.0" />
+      </label>
+
+      <label class="ctrl-row">
+        <span class="ctrl-label">
+          <span>Impact Quake</span>
+          <span class="ctrl-val" id="valQuake">1.0×</span>
+        </span>
+        <input class="ctrl-slider" type="range" id="ctrlQuake" min="0" max="2.0" step="0.1" value="1.0" />
+      </label>
+
+      <label class="ctrl-check">
+        <span>Thunder Lightning</span>
+        <input type="checkbox" id="ctrlThunder" checked />
+      </label>
+
+      <div class="ctrl-actions" style="grid-template-columns: 1fr;">
+        <button type="button" class="ctrl-btn ctrl-btn--primary" id="btnDropNext">Drop Next (1/3)</button>
+      </div>
+      <div class="ctrl-actions">
+        <button type="button" class="ctrl-btn" id="btnDrop">Drop All</button>
+        <button type="button" class="ctrl-btn" id="btnReset">Reset</button>
+      </div>
+      <div class="ctrl-actions" style="grid-template-columns: 1fr;">
+        <button type="button" class="ctrl-btn" id="btnSfx" aria-pressed="true">Sound: ON</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      const cardsRow = document.getElementById('cardsRow');
+      const shakeWraps = Array.from(document.querySelectorAll('.shake-wrap'));
+      const boxes = Array.from(document.querySelectorAll('.anvil-box'));
+      const backCanvas = document.getElementById('smokeBack');
+      const frontCanvas = document.getElementById('smokeFront');
+      const bctx = backCanvas.getContext('2d');
+      const fctx = frontCanvas.getContext('2d');
+
+      let cw = 0;
+      let ch = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        [backCanvas, frontCanvas].forEach((c) => {
+          c.width = Math.round(cw * dpr);
+          c.height = Math.round(ch * dpr);
+        });
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      // Build photorealistic directional-lit billowing dust/smoke sprites
+      // Top lobes are brighter (key light), lower lobes darker (self-shadow) like Keynote's smoke texture
+      function buildKeynoteSmokeSprite(topRGB, baseRGB, seed) {
+        const size = 180;
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const ctx = off.getContext('2d');
+
+        // Deterministic pseudo-random helper for organic irregular silhouettes
+        let s = seed;
+        const rand = () => {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+
+        // 1. Base darker billowing core
+        for (let i = 0; i < 11; i++) {
+          const angle = (i / 11) * Math.PI * 2 + rand() * 0.5;
+          const dist = 10 + rand() * 34;
+          const x = size * 0.5 + Math.cos(angle) * dist;
+          const y = size * 0.54 + Math.sin(angle) * dist * 0.85;
+          const rad = 28 + rand() * 28;
+          const a = 0.18 + rand() * 0.14;
+
+          const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
+          g.addColorStop(0, `rgba(${baseRGB}, ${a})`);
+          g.addColorStop(0.55, `rgba(${baseRGB}, ${a * 0.45})`);
+          g.addColorStop(1, `rgba(${baseRGB}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. Brighter top-lit billowing puffs for volumetric depth
+        for (let i = 0; i < 9; i++) {
+          const x = size * 0.5 + (rand() - 0.5) * 62;
+          const y = size * 0.44 + (rand() - 0.5) * 44;
+          const rad = 22 + rand() * 26;
+          const a = 0.22 + rand() * 0.18;
+
+          const g = ctx.createRadialGradient(x, y - 4, 2, x, y, rad);
+          g.addColorStop(0, `rgba(${topRGB}, ${a})`);
+          g.addColorStop(0.5, `rgba(${topRGB}, ${a * 0.4})`);
+          g.addColorStop(1, `rgba(${topRGB}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        return off;
+      }
+
+      const SMOKE_VARIANTS = [
+        buildKeynoteSmokeSprite('232, 235, 240', '132, 136, 144', 101),
+        buildKeynoteSmokeSprite('215, 219, 226', '104, 108, 116', 207),
+        buildKeynoteSmokeSprite('244, 246, 250', '156, 160, 168', 313),
+        buildKeynoteSmokeSprite('188, 192, 200', '84, 88, 96', 419)
+      ];
+
+      const puffs = [];
+      const chips = [];
+      const lightningBolts = [];
+      const electricSparks = [];
+      const lightningFlash = document.getElementById('lightningFlash');
+
+      // Live animation parameters controlled by top-right sliders
+      const params = {
+        density: 1.0,
+        gravity: 4.0,
+        speed: 1.0,
+        stagger: 2.0,
+        spread: 1.0,
+        quake: 1.0,
+        thunder: true
+      };
+
+      // Photorealistic stepped-leader fractal path via high-depth asymmetric midpoint displacement
+      function buildFractalPath(x1, y1, x2, y2, sway, depth) {
+        if (depth === 0) {
+          return [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+        }
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        // Displace mostly perpendicular to the segment with subtle sharp kinks
+        const nx = -dy / len;
+        const ny = dx / len;
+        const jitter = (Math.random() - 0.5) * 2 * sway;
+        const mx = (x1 + x2) * 0.5 + nx * jitter;
+        const my = (y1 + y2) * 0.5 + ny * jitter * 0.35;
+        const nextSway = sway * (0.48 + Math.random() * 0.12);
+        const left = buildFractalPath(x1, y1, mx, my, nextSway, depth - 1);
+        const right = buildFractalPath(mx, my, x2, y2, nextSway, depth - 1);
+        return left.slice(0, -1).concat(right);
+      }
+
+      // Spawn photorealistic shades-of-blue fractal lightning from storm cloud top onto the metal cube
+      function spawnThunderLightning(targetX, targetTopY, boxWidth) {
+        if (!params.thunder) return;
+
+        const startX = targetX + (Math.random() - 0.5) * 180;
+        const endY = targetTopY + 8;
+
+        // 7-depth fractal main channel (128 fine organic segments)
+        const mainPath = buildFractalPath(startX, -14, targetX, endY, 96, 7);
+
+        // Pre-compute random bead-decay survival weights per segment for realistic cooling breakup
+        const mainBeads = mainPath.map(() => 0.35 + Math.random() * 0.65);
+
+        // Hierarchical 2-tier branches (primary forks + hairline secondary twigs)
+        const branches = [];
+        const primaryCount = 7 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < primaryCount; i++) {
+          const frac = 0.08 + Math.random() * 0.78;
+          const idx = Math.floor(mainPath.length * frac);
+          const origin = mainPath[idx];
+          const side = Math.random() < 0.5 ? -1 : 1;
+          // Natural downward-outward fork angles
+          const angle = Math.PI * 0.5 + side * (0.32 + Math.random() * 0.68);
+          const dist = (90 + Math.random() * 210) * (1.15 - frac * 0.5);
+          const bx = origin.x + Math.cos(angle) * dist;
+          const by = origin.y + Math.sin(angle) * dist;
+          const bPath = buildFractalPath(origin.x, origin.y, bx, by, dist * 0.22, 5);
+
+          branches.push({
+            path: bPath,
+            startFrac: frac,
+            rootWidth: 1.7 + Math.random() * 1.1,
+            alphaScale: 0.42 + Math.random() * 0.32,
+            tier: 1
+          });
+
+          // Hairline secondary twigs forking off primary branches
+          const twigCount = 1 + Math.floor(Math.random() * 2);
+          for (let j = 0; j < twigCount; j++) {
+            const tFrac = 0.25 + Math.random() * 0.55;
+            const tIdx = Math.floor(bPath.length * tFrac);
+            const tOrigin = bPath[tIdx];
+            const tAngle = angle + (Math.random() - 0.5) * 0.95;
+            const tDist = 35 + Math.random() * 85;
+            const tx = tOrigin.x + Math.cos(tAngle) * tDist;
+            const ty = tOrigin.y + Math.sin(tAngle) * tDist;
+            branches.push({
+              path: buildFractalPath(tOrigin.x, tOrigin.y, tx, ty, tDist * 0.2, 4),
+              startFrac: Math.min(0.95, frac + 0.08),
+              rootWidth: 0.75 + Math.random() * 0.55,
+              alphaScale: 0.22 + Math.random() * 0.22,
+              tier: 2
+            });
+          }
+        }
+
+        // Delicate conductive surface arcs skittering across the metal cube edges
+        for (let i = 0; i < 4; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const ex = targetX + side * (boxWidth * (0.28 + Math.random() * 0.32));
+          const ey = targetTopY + 12 + Math.random() * (boxWidth * 0.5);
+          branches.push({
+            path: buildFractalPath(targetX, endY, ex, ey, 22, 4),
+            startFrac: 0.96,
+            rootWidth: 1.2 + Math.random() * 0.6,
+            alphaScale: 0.65,
+            tier: 1
+          });
+        }
+
+        // Irregular real-lightning flicker keyframes (steep leader -> return stroke -> restrikes -> decay)
+        lightningBolts.push({
+          startX,
+          targetX,
+          endY,
+          mainPath,
+          mainBeads,
+          branches,
+          life: 0,
+          maxLife: 0.52,
+          restrike1: 0.22 + Math.random() * 0.05,
+          restrike2: 0.36 + Math.random() * 0.06
+        });
+
+        // High-speed electric blue plasma sparks leaping off the metal contact point
+        const bluePalette = ['#ffffff', '#e0f7ff', '#7dd3fc', '#38bdf8', '#60a5fa'];
+        for (let i = 0; i < 20; i++) {
+          const angle = -Math.PI + Math.random() * Math.PI;
+          const speed = 3.5 + Math.random() * 10;
+          electricSparks.push({
+            x: targetX + (Math.random() - 0.5) * boxWidth * 0.45,
+            y: targetTopY + Math.random() * 12,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            color: bluePalette[i % bluePalette.length],
+            size: 0.9 + Math.random() * 1.6,
+            life: 0,
+            maxLife: 0.24 + Math.random() * 0.32
+          });
+        }
+
+        // Subtle atmospheric storm-sky illumination synced to return stroke & restrike
+        lightningFlash.style.setProperty('--lx', `${Math.round((targetX / window.innerWidth) * 100)}%`);
+        gsap.killTweensOf(lightningFlash);
+        gsap.timeline()
+          .to(lightningFlash, { opacity: 0.85, duration: 0.035, delay: 0.03, ease: 'power2.out' })
+          .to(lightningFlash, { opacity: 0.14, duration: 0.055 })
+          .to(lightningFlash, { opacity: 0.62, duration: 0.03 })
+          .to(lightningFlash, { opacity: 0.1, duration: 0.05 })
+          .to(lightningFlash, { opacity: 0.35, duration: 0.025 })
+          .to(lightningFlash, { opacity: 0, duration: 0.26, ease: 'power2.out' });
+      }
+
+      function getGravityEase(g) {
+        // Maps 1..5 to steepness of accelerating gravity curve
+        const pow = Math.max(1, Math.min(5, g));
+        return (t) => Math.pow(t, pow);
+      }
+
+      function spawnKeynoteSmoke(cx, bottomY, width) {
+        const halfW = width * 0.5;
+        const density = params.density;
+        const spread = params.spread;
+        const speedBoost = 0.75 + params.speed * 0.25;
+        const alphaBoost = Math.min(1.25, 0.72 + density * 0.28);
+
+        // 1. High-velocity ground-hugging lateral blast clouds (signature Keynote wing plumes)
+        const totalPuffs = Math.round(95 * density);
+        for (let i = 0; i < totalPuffs; i++) {
+          const isFront = Math.random() < 0.34;
+          const side = i % 2 === 0 ? -1 : 1;
+          const offsetNorm = Math.pow(Math.random(), 0.72);
+          const x = cx + side * offsetNorm * halfW * 0.98;
+          const y = bottomY - 2 + (Math.random() - 0.5) * 8;
+
+          const lateralSpeed = (5.5 + offsetNorm * 13.5 + Math.random() * 6.5) * spread * speedBoost;
+          const vx = side * lateralSpeed;
+          // Billow outward and upward from the bottom edge of the viewport
+          const vy = -(0.85 + Math.random() * 2.4) * speedBoost;
+
+          const sprite = SMOKE_VARIANTS[i % SMOKE_VARIANTS.length];
+          const initSize = (isFront ? 34 + Math.random() * 38 : 48 + Math.random() * 54) * (0.85 + density * 0.15);
+
+          puffs.push({
+            layer: isFront ? 'front' : 'back',
+            sprite,
+            x,
+            y,
+            vx,
+            vy,
+            side,
+            dragX: 0.905 + Math.random() * 0.032,
+            curlUp: (0.036 + Math.random() * 0.048) * (0.8 + spread * 0.2),
+            size: initSize,
+            maxGrow: initSize * (2.2 + Math.random() * 1.6),
+            rot: Math.random() * Math.PI * 2,
+            vRot: side * (0.016 + Math.random() * 0.028),
+            peakAlpha: Math.min(0.95, (isFront ? 0.42 + Math.random() * 0.22 : 0.62 + Math.random() * 0.26) * alphaBoost),
+            life: 0,
+            maxLife: 1.55 + Math.random() * 1.15
+          });
+        }
+
+        // 2. Dense center under-edge puff burst
+        const centerCount = Math.round(18 * density);
+        for (let i = 0; i < centerCount; i++) {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          puffs.push({
+            layer: 'front',
+            sprite: SMOKE_VARIANTS[i % SMOKE_VARIANTS.length],
+            x: cx + (Math.random() - 0.5) * width * 0.78,
+            y: bottomY - 1,
+            vx: side * (1.2 + Math.random() * 4.5) * spread,
+            vy: -(0.3 + Math.random() * 1.1),
+            side,
+            dragX: 0.92,
+            curlUp: 0.024 + Math.random() * 0.025,
+            size: 38 + Math.random() * 30,
+            maxGrow: 120 + Math.random() * 65,
+            rot: Math.random() * Math.PI * 2,
+            vRot: side * (0.01 + Math.random() * 0.015),
+            peakAlpha: Math.min(0.9, (0.46 + Math.random() * 0.18) * alphaBoost),
+            life: 0,
+            maxLife: 1.15 + Math.random() * 0.75
+          });
+        }
+
+        // 3. Crisp tiny debris/dust specks kicking out from the impact corners
+        const chipCount = Math.round(28 * density);
+        const gravScale = 0.5 + (params.gravity / 4) * 0.5;
+        for (let i = 0; i < chipCount; i++) {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const bright = Math.random() < 0.55;
+          chips.push({
+            x: cx + side * (halfW * (0.35 + Math.random() * 0.65)),
+            y: bottomY - 2,
+            vx: side * (5.5 + Math.random() * 12.5) * spread * speedBoost,
+            vy: -(1.8 + Math.random() * 5.8) * speedBoost,
+            gravity: (0.28 + Math.random() * 0.12) * gravScale,
+            floorY: bottomY + 1,
+            size: 1.2 + Math.random() * 2.0,
+            color: bright ? 'rgba(225, 228, 234, 0.9)' : 'rgba(130, 134, 142, 0.85)',
+            life: 0,
+            maxLife: 0.42 + Math.random() * 0.45
+          });
+        }
+      }
+
+      let idle = true;
+      gsap.ticker.add((_, deltaTime) => {
+        if (!puffs.length && !chips.length && !lightningBolts.length && !electricSparks.length) {
+          if (!idle) {
+            bctx.clearRect(0, 0, cw, ch);
+            fctx.clearRect(0, 0, cw, ch);
+            idle = true;
+          }
+          return;
+        }
+        idle = false;
+
+        const dt = Math.min(deltaTime, 40) / 16.6667;
+        const dtSec = dt / 60;
+
+        bctx.clearRect(0, 0, cw, ch);
+        fctx.clearRect(0, 0, cw, ch);
+
+        // Render billowing volumetric smoke across back & front layers
+        for (let i = puffs.length - 1; i >= 0; i--) {
+          const p = puffs[i];
+          p.life += dtSec;
+          const t = p.life / p.maxLife;
+          if (t >= 1) {
+            puffs.splice(i, 1);
+            continue;
+          }
+
+          // Fast horizontal blast that decelerates into curling upward billows
+          p.vx *= Math.pow(p.dragX, dt);
+          const speedRatio = Math.min(1, Math.abs(p.vx) / 10);
+          // As horizontal speed drops, curl upward stronger (vortex lift)
+          p.vy = p.vy * Math.pow(0.96, dt) - p.curlUp * (1.25 - speedRatio * 0.6) * dt;
+
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vRot * (0.45 + speedRatio * 0.8) * dt;
+
+          // Rapid initial expansion right on impact, then gentle billowing growth
+          const expandEase = 1 - Math.pow(1 - t, 2.6);
+          const curSize = p.size + (p.maxGrow - p.size) * expandEase;
+
+          // Fast punch-in (first 5%), long natural dissipation
+          const fadeIn = Math.min(1, t / 0.05);
+          const fadeOut = Math.pow(1 - t, 1.85);
+          const alpha = p.peakAlpha * fadeIn * fadeOut;
+          if (alpha <= 0.004) continue;
+
+          const targetCtx = p.layer === 'front' ? fctx : bctx;
+          targetCtx.save();
+          targetCtx.globalAlpha = alpha;
+          targetCtx.translate(p.x, p.y);
+          targetCtx.rotate(p.rot);
+          const half = curSize * 0.5;
+          targetCtx.drawImage(p.sprite, -half, -half, curSize, curSize);
+          targetCtx.restore();
+        }
+
+        // Render sharp impact dust specks on front canvas
+        for (let i = chips.length - 1; i >= 0; i--) {
+          const c = chips[i];
+          c.life += dtSec;
+          const t = c.life / c.maxLife;
+          if (t >= 1) {
+            chips.splice(i, 1);
+            continue;
+          }
+
+          c.vx *= Math.pow(0.955, dt);
+          c.vy += c.gravity * dt;
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+
+          if (c.y > c.floorY) {
+            c.y = c.floorY;
+            c.vy *= -0.28;
+            c.vx *= 0.72;
+          }
+
+          fctx.save();
+          fctx.globalAlpha = Math.max(0, 1 - t);
+          fctx.fillStyle = c.color;
+          fctx.beginPath();
+          fctx.arc(c.x, c.y, c.size, 0, Math.PI * 2);
+          fctx.fill();
+          fctx.restore();
+        }
+
+        // Render photorealistic fractal blue lightning bolts on front canvas
+        if (lightningBolts.length || electricSparks.length) {
+          fctx.save();
+          fctx.globalCompositeOperation = 'lighter';
+          fctx.lineCap = 'round';
+          fctx.lineJoin = 'round';
+
+          const strokeSegmentRange = (pts, maxCount) => {
+            if (maxCount < 2) return;
+            fctx.beginPath();
+            fctx.moveTo(pts[0].x, pts[0].y);
+            for (let k = 1; k < maxCount; k++) fctx.lineTo(pts[k].x, pts[k].y);
+            fctx.stroke();
+          };
+
+          // Tapered branch renderer: thick near parent trunk, razor-thin hairline at tip
+          const drawTaperedBranch = (pts, rootW, alpha, color, glowColor, blurPx) => {
+            const n = pts.length - 1;
+            if (n < 1) return;
+            fctx.strokeStyle = color;
+            fctx.shadowColor = glowColor;
+            fctx.shadowBlur = blurPx;
+            // Draw in 4 tapering chunks for smooth width & opacity falloff at 60fps
+            const chunks = 4;
+            for (let c = 0; c < chunks; c++) {
+              const sIdx = Math.floor((c / chunks) * n);
+              const eIdx = Math.min(n, Math.ceil(((c + 1) / chunks) * n));
+              const ratio = 1 - (c / chunks) * 0.78;
+              fctx.globalAlpha = alpha * ratio;
+              fctx.lineWidth = Math.max(0.35, rootW * ratio);
+              fctx.beginPath();
+              fctx.moveTo(pts[sIdx].x, pts[sIdx].y);
+              for (let k = sIdx + 1; k <= eIdx; k++) fctx.lineTo(pts[k].x, pts[k].y);
+              fctx.stroke();
+            }
+          };
+
+          for (let i = lightningBolts.length - 1; i >= 0; i--) {
+            const b = lightningBolts[i];
+            b.life += dtSec;
+            const t = b.life / b.maxLife;
+            if (t >= 1) {
+              lightningBolts.splice(i, 1);
+              continue;
+            }
+
+            // Phase 1: Rapid stepped-leader race from cloud top to cube (0 -> 0.09)
+            const leaderProgress = Math.min(1, t / 0.085);
+            const visiblePts = Math.max(2, Math.floor(b.mainPath.length * leaderProgress));
+
+            // Phase 2-4: Blinding return stroke -> irregular restrikes -> cooling bead decay
+            let intensity;
+            if (t < 0.085) {
+              intensity = 0.55 + leaderProgress * 0.45;
+            } else if (t < 0.16) {
+              intensity = 1.0; // Return stroke peak
+            } else if (t < b.restrike1) {
+              intensity = 0.18 + Math.random() * 0.12;
+            } else if (t < b.restrike1 + 0.065) {
+              intensity = 0.92; // Restrike 1
+            } else if (t < b.restrike2) {
+              intensity = 0.12 + Math.random() * 0.1;
+            } else if (t < b.restrike2 + 0.045) {
+              intensity = 0.58; // Restrike 2
+            } else {
+              const decayT = (t - (b.restrike2 + 0.045)) / (1 - (b.restrike2 + 0.045));
+              intensity = Math.pow(Math.max(0, 1 - decayT), 2.1) * 0.65;
+            }
+
+            const isCooling = t > b.restrike2 + 0.06;
+
+            // A. Top storm-cloud atmospheric blue bloom where bolt emerges
+            const cloudGlow = fctx.createRadialGradient(b.startX, 0, 8, b.startX, 18, 220);
+            cloudGlow.addColorStop(0, `rgba(147, 197, 253, ${intensity * 0.45})`);
+            cloudGlow.addColorStop(0.4, `rgba(37, 99, 235, ${intensity * 0.24})`);
+            cloudGlow.addColorStop(1, 'rgba(30, 58, 138, 0)');
+            fctx.globalAlpha = 1;
+            fctx.shadowBlur = 0;
+            fctx.fillStyle = cloudGlow;
+            fctx.beginPath();
+            fctx.arc(b.startX, 10, 220, 0, Math.PI * 2);
+            fctx.fill();
+
+            // B. Contact arc-flash hotspot & blue smoke illumination once bolt reaches the cube
+            if (leaderProgress >= 0.98) {
+              const hitGlow = fctx.createRadialGradient(b.targetX, b.endY, 2, b.targetX, b.endY, 155);
+              hitGlow.addColorStop(0, `rgba(255, 255, 255, ${intensity * 0.95})`);
+              hitGlow.addColorStop(0.16, `rgba(125, 211, 252, ${intensity * 0.65})`);
+              hitGlow.addColorStop(0.48, `rgba(37, 99, 235, ${intensity * 0.25})`);
+              hitGlow.addColorStop(1, 'rgba(30, 58, 138, 0)');
+              fctx.fillStyle = hitGlow;
+              fctx.beginPath();
+              fctx.arc(b.targetX, b.endY, 155, 0, Math.PI * 2);
+              fctx.fill();
+            }
+
+            // C. Forked branches & hairline twigs (drawn behind main return-stroke core)
+            b.branches.forEach((br) => {
+              if (leaderProgress < br.startFrac) return;
+              const brAlpha = intensity * br.alphaScale * (isCooling ? 0.5 : 1);
+              if (brAlpha < 0.02) return;
+
+              // Outer electric blue plasma
+              drawTaperedBranch(br.path, br.rootWidth * 2.4, brAlpha * 0.55, '#3b82f6', '#1d4ed8', 12);
+              // Inner ice-cyan filament
+              drawTaperedBranch(br.path, br.rootWidth * 0.85, brAlpha * 0.95, '#bae6fd', '#38bdf8', 4);
+            });
+
+            // D. Main grounded return-stroke channel (4-pass optical bloom)
+            if (!isCooling) {
+              // 1. Wide storm-cobalt atmospheric scatter
+              fctx.globalAlpha = intensity * 0.28;
+              fctx.strokeStyle = '#1d4ed8';
+              fctx.shadowColor = '#1e40af';
+              fctx.shadowBlur = 36;
+              fctx.lineWidth = 15;
+              strokeSegmentRange(b.mainPath, visiblePts);
+
+              // 2. Electric royal/azure plasma sheath
+              fctx.globalAlpha = intensity * 0.65;
+              fctx.strokeStyle = '#38bdf8';
+              fctx.shadowColor = '#2563eb';
+              fctx.shadowBlur = 18;
+              fctx.lineWidth = 5.2;
+              strokeSegmentRange(b.mainPath, visiblePts);
+
+              // 3. Cyan-white inner ionized channel
+              fctx.globalAlpha = intensity * 0.92;
+              fctx.strokeStyle = '#bae6fd';
+              fctx.shadowColor = '#38bdf8';
+              fctx.shadowBlur = 8;
+              fctx.lineWidth = 2.4;
+              strokeSegmentRange(b.mainPath, visiblePts);
+
+              // 4. Razor-sharp incandescent pure-white core
+              fctx.globalAlpha = intensity;
+              fctx.strokeStyle = '#ffffff';
+              fctx.shadowColor = '#e0f2fe';
+              fctx.shadowBlur = 4;
+              fctx.lineWidth = 1.25;
+              strokeSegmentRange(b.mainPath, visiblePts);
+            } else {
+              // Beaded plasma cooling breakup: channel cools into faint broken blue/indigo embers
+              const coolFactor = intensity / 0.65;
+              fctx.strokeStyle = '#60a5fa';
+              fctx.shadowColor = '#2563eb';
+              fctx.shadowBlur = 10;
+              fctx.lineWidth = 1.6;
+              for (let k = 1; k < visiblePts; k++) {
+                const segAlpha = (b.mainBeads[k] - (1 - coolFactor) * 0.7) * intensity * 1.4;
+                if (segAlpha <= 0.03) continue;
+                fctx.globalAlpha = Math.min(0.85, segAlpha);
+                fctx.beginPath();
+                fctx.moveTo(b.mainPath[k - 1].x, b.mainPath[k - 1].y);
+                fctx.lineTo(b.mainPath[k].x, b.mainPath[k].y);
+                fctx.stroke();
+              }
+            }
+          }
+
+          // Electric blue plasma sparks dancing off the cube
+          for (let i = electricSparks.length - 1; i >= 0; i--) {
+            const s = electricSparks[i];
+            s.life += dtSec;
+            const t = s.life / s.maxLife;
+            if (t >= 1) {
+              electricSparks.splice(i, 1);
+              continue;
+            }
+            s.vx *= Math.pow(0.93, dt);
+            s.vy = s.vy * Math.pow(0.94, dt) + 0.16 * dt;
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+
+            fctx.globalAlpha = Math.max(0, 1 - t);
+            fctx.fillStyle = s.color;
+            fctx.shadowColor = '#38bdf8';
+            fctx.shadowBlur = 10;
+            fctx.beginPath();
+            fctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+            fctx.fill();
+          }
+
+          fctx.restore();
+        }
+      });
+
+      // Mini-Bomb Explosion + Spacious Echo Synthesizer (Web Audio API)
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let softClipCurve = null;
+      let echoInput = null;
+      let sfxEnabled = true;
+
+      function buildReverbImpulse(ctx, seconds = 2.1, decay = 2.8) {
+        const rate = ctx.sampleRate;
+        const len = Math.floor(rate * seconds);
+        const impulse = ctx.createBuffer(2, len, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, decay);
+            // Darkened stereo noise tail for warm cinematic explosion reverb
+            lp = lp * 0.72 + (Math.random() * 2 - 1) * 0.28;
+            data[i] = lp * env;
+          }
+        }
+        return impulse;
+      }
+
+      function ensureAudio() {
+        if (!sfxEnabled) return null;
+        try {
+          const Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return null;
+          if (!audioCtx) {
+            audioCtx = new Ctor();
+
+            // Pre-generate 1.6s white noise buffer for falling whoosh + explosion roar
+            const len = Math.floor(audioCtx.sampleRate * 1.6);
+            noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+            // Warm saturation curve for punchy detonation
+            softClipCurve = new Float32Array(256);
+            for (let i = 0; i < 256; i++) {
+              const x = (i / 128) - 1;
+              softClipCurve[i] = Math.tanh(x * 3.0);
+            }
+
+            // Shared Echo + Reverb Bus (slapback feedback delay + stereo hall reverb)
+            echoInput = audioCtx.createGain();
+            echoInput.gain.value = 1.0;
+
+            // 1. Darkening feedback echo (BOOM -> boom -> boom)
+            const delay = audioCtx.createDelay(1.0);
+            delay.delayTime.value = 0.21;
+            const fbGain = audioCtx.createGain();
+            fbGain.gain.value = 0.44;
+            const echoLP = audioCtx.createBiquadFilter();
+            echoLP.type = 'lowpass';
+            echoLP.frequency.value = 1050;
+            const echoWet = audioCtx.createGain();
+            echoWet.gain.value = 0.52;
+
+            echoInput.connect(delay);
+            delay.connect(echoLP);
+            echoLP.connect(fbGain);
+            fbGain.connect(delay);
+            echoLP.connect(echoWet);
+            echoWet.connect(audioCtx.destination);
+
+            // 2. Lush stereo reverb tail
+            const convolver = audioCtx.createConvolver();
+            convolver.buffer = buildReverbImpulse(audioCtx, 2.2, 2.6);
+            const revWet = audioCtx.createGain();
+            revWet.gain.value = 0.48;
+
+            echoInput.connect(convolver);
+            convolver.connect(revWet);
+            revWet.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      // 1. Incoming fall whistle / air rush while the cube drops
+      function playFallWhoosh(duration) {
+        const ctx = ensureAudio();
+        if (!ctx || !noiseBuffer) return;
+
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 1.8;
+        bp.frequency.setValueAtTime(240, now);
+        bp.frequency.exponentialRampToValueAtTime(1150, now + duration);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + duration * 0.92);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration + 0.03);
+
+        src.connect(bp);
+        bp.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+        src.stop(now + duration + 0.05);
+      }
+
+      // 2. Mini-bomb detonation with sub-bass boom, roaring concussion, crackle & spacious echo
+      function playMetalImpact(cardIdx = 0) {
+        const ctx = ensureAudio();
+        if (!ctx || !noiseBuffer) return;
+
+        const now = ctx.currentTime;
+        const pitchMult = 1 - cardIdx * 0.07;
+
+        const dryMaster = ctx.createGain();
+        dryMaster.gain.setValueAtTime(0.9, now);
+
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = softClipCurve;
+        shaper.connect(dryMaster);
+        dryMaster.connect(ctx.destination);
+        if (echoInput) dryMaster.connect(echoInput);
+
+        // Layer A: Deep sub-bass explosion shockwave (145Hz -> 22Hz)
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(145 * pitchMult, now);
+        sub.frequency.exponentialRampToValueAtTime(22 * pitchMult, now + 0.45);
+        subGain.gain.setValueAtTime(0.95, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        sub.connect(subGain);
+        subGain.connect(shaper);
+        sub.start(now);
+        sub.stop(now + 0.65);
+
+        // Layer B: Low-mid concussive punch body
+        const punch = ctx.createOscillator();
+        const punchGain = ctx.createGain();
+        punch.type = 'triangle';
+        punch.frequency.setValueAtTime(210 * pitchMult, now);
+        punch.frequency.exponentialRampToValueAtTime(36 * pitchMult, now + 0.22);
+        punchGain.gain.setValueAtTime(0.55, now);
+        punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        punch.connect(punchGain);
+        punchGain.connect(shaper);
+        punch.start(now);
+        punch.stop(now + 0.32);
+
+        // Layer C: Rolling bomb blast roar (resonant low-pass sweeping downward)
+        const roar = ctx.createBufferSource();
+        roar.buffer = noiseBuffer;
+        const roarLP = ctx.createBiquadFilter();
+        roarLP.type = 'lowpass';
+        roarLP.Q.value = 1.6;
+        roarLP.frequency.setValueAtTime(2600, now);
+        roarLP.frequency.exponentialRampToValueAtTime(280, now + 0.28);
+        roarLP.frequency.exponentialRampToValueAtTime(95, now + 0.9);
+        const roarGain = ctx.createGain();
+        roarGain.gain.setValueAtTime(0.85, now);
+        roarGain.gain.exponentialRampToValueAtTime(0.22, now + 0.25);
+        roarGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+        roar.connect(roarLP);
+        roarLP.connect(roarGain);
+        roarGain.connect(shaper);
+        roar.start(now);
+        roar.stop(now + 1.0);
+
+        // Layer D: Initial crisp detonation crack
+        const crack = ctx.createBufferSource();
+        crack.buffer = noiseBuffer;
+        const crackBP = ctx.createBiquadFilter();
+        crackBP.type = 'bandpass';
+        crackBP.Q.value = 0.9;
+        crackBP.frequency.setValueAtTime(1400, now);
+        const crackGain = ctx.createGain();
+        crackGain.gain.setValueAtTime(0.6, now);
+        crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        crack.connect(crackBP);
+        crackBP.connect(crackGain);
+        crackGain.connect(shaper);
+        crack.start(now);
+        crack.stop(now + 0.08);
+
+        // Layer E: Subtle dark metallic casing ring underneath
+        [240, 415].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * pitchMult, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * pitchMult * 0.96, now + 0.28);
+          g.gain.setValueAtTime(i === 0 ? 0.09 : 0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+          osc.connect(g);
+          g.connect(shaper);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        });
+      }
+
+      // 3. Crisp electric-blue lightning zap & thunder crackle
+      function playThunderZap() {
+        const ctx = ensureAudio();
+        if (!ctx || !noiseBuffer || !params.thunder) return;
+
+        const now = ctx.currentTime;
+        const zap = ctx.createBufferSource();
+        zap.buffer = noiseBuffer;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 2.4;
+        bp.frequency.setValueAtTime(3400, now);
+        bp.frequency.exponentialRampToValueAtTime(950, now + 0.22);
+
+        const g = ctx.createGain();
+        // Double-flicker electric crackle envelope
+        g.gain.setValueAtTime(0.32, now);
+        g.gain.exponentialRampToValueAtTime(0.04, now + 0.05);
+        g.gain.setValueAtTime(0.28, now + 0.07);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+        zap.connect(bp);
+        bp.connect(g);
+        g.connect(ctx.destination);
+        if (echoInput) g.connect(echoInput);
+        zap.start(now);
+        zap.stop(now + 0.28);
+      }
+
+      let dropTl = null;
+      let shakeTls = [];
+      let nextCardIdx = 0;
+      const btnDropNext = document.getElementById('btnDropNext');
+      const btnSfx = document.getElementById('btnSfx');
+
+      function updateNextButtonLabel() {
+        const displayIdx = (nextCardIdx % boxes.length) + 1;
+        btnDropNext.textContent = `Drop Next (${displayIdx}/${boxes.length})`;
+      }
+
+      function triggerCardQuake(wrap) {
+        const q = params.quake;
+        if (q <= 0.01) return;
+
+        // Rapid damped vertical Keynote impact tremor on this card + subtle row jolt
+        const sTl = gsap.timeline();
+        sTl
+          .to(wrap, { y: 6 * q, x: -1.5 * q, duration: 0.032, ease: 'power2.out' })
+          .to(wrap, { y: -11 * q, x: 1.5 * q, duration: 0.038, ease: 'power2.inOut' })
+          .to(wrap, { y: 4 * q, x: -1 * q, duration: 0.04, ease: 'power2.inOut' })
+          .to(wrap, { y: -5.5 * q, x: 0.8 * q, duration: 0.042, ease: 'power2.inOut' })
+          .to(wrap, { y: 2 * q, x: -0.4 * q, duration: 0.045, ease: 'power2.inOut' })
+          .to(wrap, { y: -1.5 * q, x: 0, duration: 0.045, ease: 'power2.inOut' })
+          .to(wrap, { y: 0, x: 0, duration: 0.055, ease: 'power2.out' });
+        shakeTls.push(sTl);
+
+        // Subtle sympathetic floor tremor across the row when any card slams
+        gsap.killTweensOf(cardsRow);
+        gsap.timeline()
+          .to(cardsRow, { y: 3 * q, duration: 0.03, ease: 'power2.out' })
+          .to(cardsRow, { y: -2.5 * q, duration: 0.04, ease: 'power2.inOut' })
+          .to(cardsRow, { y: 0, duration: 0.06, ease: 'power2.out' });
+      }
+
+      function getStartY() {
+        const boxH = boxes[0].offsetHeight || 200;
+        return -(window.innerHeight + boxH + 80);
+      }
+
+      // Drop a single metal cube by index (used by "Drop Next" button)
+      function dropSingleCard(idx, withAudio = true) {
+        const boxEl = boxes[idx];
+        const wrap = shakeWraps[idx];
+        const dropDuration = Math.max(0.14, 0.42 / params.speed);
+
+        gsap.killTweensOf([boxEl, wrap]);
+        gsap.set(wrap, { x: 0, y: 0 });
+        gsap.set(boxEl, { y: getStartY(), opacity: 1 });
+
+        if (withAudio) playFallWhoosh(dropDuration);
+
+        const tl = gsap.timeline();
+        tl.to(boxEl, { y: 0, duration: dropDuration, ease: getGravityEase(params.gravity) })
+          .call(() => {
+            const r = boxEl.getBoundingClientRect();
+            spawnKeynoteSmoke(r.left + r.width * 0.5, r.bottom - 4, r.width);
+            triggerCardQuake(wrap);
+            if (withAudio) playMetalImpact(idx);
+            if (params.thunder) {
+              gsap.delayedCall(0.05, () => {
+                const lr = boxEl.getBoundingClientRect();
+                spawnThunderLightning(lr.left + lr.width * 0.5, lr.top, lr.width);
+                if (withAudio) playThunderZap();
+              });
+            }
+          });
+        shakeTls.push(tl);
+      }
+
+      function dropNextCard() {
+        if (dropTl) {
+          dropTl.kill();
+          dropTl = null;
+        }
+
+        // If all 3 have already landed, clear the stage and start fresh from card 1
+        if (nextCardIdx === 0 || nextCardIdx >= boxes.length) {
+          shakeTls.forEach((t) => t.kill());
+          shakeTls = [];
+          gsap.killTweensOf([...boxes, ...shakeWraps, cardsRow]);
+          gsap.set([...shakeWraps, cardsRow], { x: 0, y: 0 });
+          gsap.set(boxes, { y: getStartY(), opacity: 0 });
+          nextCardIdx = 0;
+        }
+
+        dropSingleCard(nextCardIdx, true);
+        nextCardIdx += 1;
+        updateNextButtonLabel();
+      }
+
+      function dropKeynoteAnvil(withAudio = true) {
+        if (dropTl) dropTl.kill();
+        shakeTls.forEach((t) => t.kill());
+        shakeTls = [];
+        gsap.killTweensOf([...boxes, ...shakeWraps, cardsRow]);
+        gsap.set([...shakeWraps, cardsRow], { x: 0, y: 0 });
+
+        const startY = getStartY();
+        const dropDuration = Math.max(0.14, 0.42 / params.speed);
+
+        // All 3 rigid cubes start cleanly above the viewport — zero flicker
+        gsap.set(boxes, { y: startY, opacity: 1 });
+        nextCardIdx = boxes.length;
+        updateNextButtonLabel();
+
+        dropTl = gsap.timeline();
+        boxes.forEach((boxEl, idx) => {
+          const offset = idx * params.stagger;
+          const wrap = shakeWraps[idx];
+
+          if (withAudio) {
+            dropTl.call(() => playFallWhoosh(dropDuration), null, offset);
+          }
+
+          dropTl
+            .to(
+              boxEl,
+              { y: 0, duration: dropDuration, ease: getGravityEase(params.gravity) },
+              offset
+            )
+            .call(
+              () => {
+                const r = boxEl.getBoundingClientRect();
+                spawnKeynoteSmoke(r.left + r.width * 0.5, r.bottom - 4, r.width);
+                triggerCardQuake(wrap);
+                if (withAudio) playMetalImpact(idx);
+                if (params.thunder) {
+                  gsap.delayedCall(0.05, () => {
+                    const lr = boxEl.getBoundingClientRect();
+                    spawnThunderLightning(lr.left + lr.width * 0.5, lr.top, lr.width);
+                    if (withAudio) playThunderZap();
+                  });
+                }
+              },
+              null,
+              offset + dropDuration
+            );
+        });
+      }
+
+      // Wire top-right parameter sliders
+      const controlsPanel = document.getElementById('controlsPanel');
+      const toggleBtn = document.getElementById('toggleControls');
+      const sliders = [
+        { id: 'ctrlDensity', valId: 'valDensity', key: 'density', fmt: (v) => `${v.toFixed(1)}×`, def: 1.0 },
+        { id: 'ctrlGravity', valId: 'valGravity', key: 'gravity', fmt: (v) => v.toFixed(1), def: 4.0 },
+        { id: 'ctrlSpeed', valId: 'valSpeed', key: 'speed', fmt: (v) => `${v.toFixed(1)}×`, def: 1.0 },
+        { id: 'ctrlStagger', valId: 'valStagger', key: 'stagger', fmt: (v) => `${v.toFixed(2)}s`, def: 2.0 },
+        { id: 'ctrlSpread', valId: 'valSpread', key: 'spread', fmt: (v) => `${v.toFixed(1)}×`, def: 1.0 },
+        { id: 'ctrlQuake', valId: 'valQuake', key: 'quake', fmt: (v) => `${v.toFixed(1)}×`, def: 1.0 }
+      ];
+
+      // Prevent clicks inside the panel from triggering the stage click handler
+      controlsPanel.addEventListener('click', (e) => e.stopPropagation());
+
+      toggleBtn.addEventListener('click', () => {
+        const collapsed = controlsPanel.classList.toggle('is-collapsed');
+        toggleBtn.textContent = collapsed ? '+' : '−';
+        toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+      });
+
+      sliders.forEach(({ id, valId, key, fmt }) => {
+        const input = document.getElementById(id);
+        const valEl = document.getElementById(valId);
+        input.addEventListener('input', () => {
+          const v = parseFloat(input.value);
+          params[key] = v;
+          valEl.textContent = fmt(v);
+        });
+        input.addEventListener('change', () => dropKeynoteAnvil(true));
+      });
+
+      const ctrlThunder = document.getElementById('ctrlThunder');
+      ctrlThunder.addEventListener('change', () => {
+        params.thunder = ctrlThunder.checked;
+      });
+
+      btnDropNext.addEventListener('click', dropNextCard);
+      document.getElementById('btnDrop').addEventListener('click', () => dropKeynoteAnvil(true));
+      document.getElementById('btnReset').addEventListener('click', () => {
+        sliders.forEach(({ id, valId, key, fmt, def }) => {
+          params[key] = def;
+          document.getElementById(id).value = String(def);
+          document.getElementById(valId).textContent = fmt(def);
+        });
+        params.thunder = true;
+        ctrlThunder.checked = true;
+        dropKeynoteAnvil(true);
+      });
+
+      btnSfx.addEventListener('click', () => {
+        sfxEnabled = !sfxEnabled;
+        btnSfx.textContent = sfxEnabled ? 'Sound: ON' : 'Sound: OFF';
+        btnSfx.setAttribute('aria-pressed', String(sfxEnabled));
+      });
+
+      stage.addEventListener('click', () => dropKeynoteAnvil(true));
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          if (document.activeElement && controlsPanel.contains(document.activeElement)) return;
+          e.preventDefault();
+          dropNextCard();
+        }
+      });
+
+      updateNextButtonLabel();
+      gsap.delayedCall(0.25, () => dropKeynoteAnvil(false));
+    })();
+  </script>
+</body>
+
+</html>

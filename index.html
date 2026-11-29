@@ -1,867 +1,961 @@
 <!DOCTYPE html>
-<html lang="en-GB" dir="ltr">
-
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Srikanandiraju</title>
-  <meta name="description" content="Srikanandiraju — Interactive showcase featuring concentric radial orbit animations." />
-  <meta name="keywords" content="Srikanandiraju, portfolio, showcase, mobile apps, web design, CSS animation" />
-  <meta name="author" content="Srikanth Nandiraju" />
-  <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
-
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Srikanandiraju" />
-  <meta property="og:title" content="Srikanandiraju" />
-  <meta property="og:description" content="Srikanandiraju — Interactive showcase featuring concentric radial orbit animations." />
-  <meta property="og:image" content="images/01-cancer-types.png" />
-  <meta property="og:locale" content="en_GB" />
-
-  <!-- Twitter -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Srikanandiraju" />
-  <meta name="twitter:description" content="Srikanandiraju — Interactive showcase featuring concentric radial orbit animations." />
-  <meta name="twitter:image" content="images/01-cancer-types.png" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Websites for companies that refuse to look average — 3D GSAP Carousel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-    rel="stylesheet" />
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&family=Playfair+Display:wght@500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <!-- GSAP CDN (deferred: the page lays out and paints without it) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <style>
     :root {
-      --bg: #ffffff;
-      --fg: #000000;
-      --muted-fg: #666666;
-      --google-bg: #262629;
-      --google-fg: #ffffff;
-      --primary-bg: #ffffff;
-      --primary-fg: #0e0e0e;
-      --primary-hover: #f3f3f3;
-      --auth-gradient: linear-gradient(90deg, #4E9BEE 0%, #57D5FE 58.5%, #3489FE 100%);
-      --orbit-glow: radial-gradient(circle, rgba(78, 155, 238, 0.07) 0%, rgba(52, 137, 254, 0.03) 38%, rgba(52, 137, 254, 0) 70%);
-      --orbit-center-shade: radial-gradient(ellipse at center, hsla(0, 0%, 100%, 0.92) 0%, hsla(0, 0%, 100%, 0.78) 36%, hsla(0, 0%, 100%, 0.34) 62%, hsla(0, 0%, 100%, 0) 82%);
-      --orbit-vignette: radial-gradient(ellipse 120% 120% at center, hsla(0, 0%, 100%, 0) 55%, hsla(0, 0%, 100%, 0.3) 100%);
-      --orbit-bottom-fade: linear-gradient(0deg, #ffffff 0%, hsla(0, 0%, 100%, 0.92) 24%, hsla(0, 0%, 100%, 0.5) 58%, hsla(0, 0%, 100%, 0) 100%);
-      --toggle-bg: rgba(255, 255, 255, 0.85);
-      --toggle-border: rgba(0, 0, 0, 0.12);
-      --toggle-track: #e4e4e7;
-      --toggle-thumb: #ffffff;
-      --toggle-fg: #18181b;
-      color-scheme: light;
+      --color-ink: #0a0c10;
+      --font-outfit: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --card-w: clamp(270px, 37.3vw, 537px);
+      --card-h: clamp(151px, 20.85vw, 300px);
     }
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #111111;
-        --fg: #ffffff;
-        --muted-fg: #dddde6;
-        --google-bg: #ffffff;
-        --google-fg: #111112;
-        --primary-bg: #000000;
-        --primary-fg: #ffffff;
-        --primary-hover: #1c1c1e;
-        --auth-gradient: linear-gradient(90deg, #FFFFFF 0%, #81FF89 100%);
-        --orbit-glow: radial-gradient(circle, rgba(128, 255, 249, 0.08) 0%, rgba(78, 155, 238, 0.04) 38%, hsla(0, 0%, 7%, 0) 70%);
-        --orbit-center-shade: radial-gradient(ellipse at center, hsla(0, 0%, 7%, 0.94) 0%, hsla(0, 0%, 7%, 0.82) 36%, hsla(0, 0%, 7%, 0.42) 62%, hsla(0, 0%, 7%, 0) 82%);
-        --orbit-vignette: radial-gradient(ellipse 120% 120% at center, hsla(0, 0%, 7%, 0) 55%, hsla(0, 0%, 7%, 0.38) 100%);
-        --orbit-bottom-fade: linear-gradient(0deg, #111111 0%, hsla(0, 0%, 7%, 0.94) 24%, hsla(0, 0%, 7%, 0.54) 58%, hsla(0, 0%, 7%, 0) 100%);
-        --toggle-bg: rgba(24, 24, 27, 0.8);
-        --toggle-border: rgba(255, 255, 255, 0.16);
-        --toggle-track: #27272a;
-        --toggle-thumb: #ffffff;
-        --toggle-fg: #f4f4f5;
-        color-scheme: dark;
-      }
-    }
-
-    /* Pure-CSS manual theme override (toggles opposite of OS preference) */
-    body:has(#theme-toggle:checked) {
-      --bg: #111111;
-      --fg: #ffffff;
-      --muted-fg: #dddde6;
-      --google-bg: #ffffff;
-      --google-fg: #111112;
-      --primary-bg: #000000;
-      --primary-fg: #ffffff;
-      --primary-hover: #1c1c1e;
-      --auth-gradient: linear-gradient(90deg, #FFFFFF 0%, #81FF89 100%);
-      --orbit-glow: radial-gradient(circle, rgba(128, 255, 249, 0.08) 0%, rgba(78, 155, 238, 0.04) 38%, hsla(0, 0%, 7%, 0) 70%);
-      --orbit-center-shade: radial-gradient(ellipse at center, hsla(0, 0%, 7%, 0.94) 0%, hsla(0, 0%, 7%, 0.82) 36%, hsla(0, 0%, 7%, 0.42) 62%, hsla(0, 0%, 7%, 0) 82%);
-      --orbit-vignette: radial-gradient(ellipse 120% 120% at center, hsla(0, 0%, 7%, 0) 55%, hsla(0, 0%, 7%, 0.38) 100%);
-      --orbit-bottom-fade: linear-gradient(0deg, #111111 0%, hsla(0, 0%, 7%, 0.94) 24%, hsla(0, 0%, 7%, 0.54) 58%, hsla(0, 0%, 7%, 0) 100%);
-      --toggle-bg: rgba(24, 24, 27, 0.8);
-      --toggle-border: rgba(255, 255, 255, 0.16);
-      --toggle-track: #27272a;
-      --toggle-thumb: #ffffff;
-      --toggle-fg: #f4f4f5;
-      color-scheme: dark;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      body:has(#theme-toggle:checked) {
-        --bg: #ffffff;
-        --fg: #000000;
-        --muted-fg: #666666;
-        --google-bg: #262629;
-        --google-fg: #ffffff;
-        --primary-bg: #ffffff;
-        --primary-fg: #0e0e0e;
-        --primary-hover: #f3f3f3;
-        --auth-gradient: linear-gradient(90deg, #4E9BEE 0%, #57D5FE 58.5%, #3489FE 100%);
-        --orbit-glow: radial-gradient(circle, rgba(78, 155, 238, 0.07) 0%, rgba(52, 137, 254, 0.03) 38%, rgba(52, 137, 254, 0) 70%);
-        --orbit-center-shade: radial-gradient(ellipse at center, hsla(0, 0%, 100%, 0.92) 0%, hsla(0, 0%, 100%, 0.78) 36%, hsla(0, 0%, 100%, 0.34) 62%, hsla(0, 0%, 100%, 0) 82%);
-        --orbit-vignette: radial-gradient(ellipse 120% 120% at center, hsla(0, 0%, 100%, 0) 55%, hsla(0, 0%, 100%, 0.3) 100%);
-        --orbit-bottom-fade: linear-gradient(0deg, #ffffff 0%, hsla(0, 0%, 100%, 0.92) 24%, hsla(0, 0%, 100%, 0.5) 58%, hsla(0, 0%, 100%, 0) 100%);
-        --toggle-bg: rgba(255, 255, 255, 0.85);
-        --toggle-border: rgba(0, 0, 0, 0.12);
-        --toggle-track: #e4e4e7;
-        --toggle-thumb: #ffffff;
-        --toggle-fg: #18181b;
-        color-scheme: light;
-      }
-    }
-
-    *,
-    *::before,
-    *::after {
+    *, *::before, *::after {
       box-sizing: border-box;
+    }
+
+    html, body {
       margin: 0;
       padding: 0;
-    }
-
-    html,
-    body {
-      height: 100%;
-      width: 100%;
-      background: var(--bg);
-      color: var(--fg);
-      font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #ffffff;
+      color: var(--color-ink);
+      font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-      transition: background-color 0.25s ease, color 0.25s ease;
+      -moz-osx-font-smoothing: grayscale;
     }
 
-    /* Top Header */
-    .site-header {
-      position: fixed;
-      top: 0;
-      left: 0;
+    /* Hero / 3D Ring Section */
+    .hero {
+      position: relative;
       width: 100%;
-      z-index: 20;
-      padding: 16px 24px;
+      min-height: 100svh;
+      background: #ffffff;
+      color: var(--color-ink);
       display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
       align-items: center;
-      justify-content: flex-end;
-      pointer-events: none;
+      padding: max(48px, 6.4rem) 0 max(50px, 3rem);
+      overflow: hidden;
+      container-type: inline-size;
     }
 
-    /* Top-right Theme Toggle */
-    .theme-toggle-input {
+    /* Ambient soft radial glows */
+    .ambient-layer {
       position: absolute;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
+      inset: 0;
       pointer-events: none;
+      overflow: hidden;
     }
 
-    .theme-toggle {
-      pointer-events: auto;
+    .ambient-glow-1 {
+      position: absolute;
+      top: -15%;
+      left: -10%;
+      width: 65%;
+      height: 85%;
+      background: radial-gradient(closest-side, rgba(180, 205, 230, 0.6), transparent 70%);
+    }
+
+    .ambient-glow-2 {
+      position: absolute;
+      bottom: -20%;
+      right: -10%;
+      width: 60%;
+      height: 80%;
+      background: radial-gradient(closest-side, rgba(255, 255, 255, 0.45), transparent 70%);
+    }
+
+    .ambient-glow-3 {
+      position: absolute;
+      top: 30%;
+      left: 40%;
+      width: 35%;
+      height: 45%;
+      background: radial-gradient(closest-side, rgba(255, 255, 255, 0.4), transparent 70%);
+    }
+
+    .stack {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      align-items: center;
+      width: 100%;
+      min-height: 0;
+    }
+
+    .copy {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 860px;
+      padding: 0 24px;
+    }
+
+    .headline {
+      font-family: var(--font-outfit);
+      font-size: clamp(28px, 3.75cqw, 48px);
+      font-weight: 600;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+      color: var(--color-ink);
+      margin: 0;
+    }
+
+    .subline {
+      max-width: 34rem;
+      font-family: var(--font-sans);
+      color: rgba(0, 0, 0, 0.55);
+      font-size: clamp(12px, 1.2cqw, 14px);
+      font-weight: 400;
+      line-height: 1.5;
+      text-wrap: pretty;
+      margin: 12px 0 0;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .pill {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 10px 6px 12px;
-      border-radius: 9999px;
-      background: var(--toggle-bg);
-      border: 1px solid var(--toggle-border);
-      color: var(--toggle-fg);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      cursor: pointer;
-      user-select: none;
-      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.15s ease;
+      gap: 7px;
+      padding: 8px 16px 8px 13px;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      color: rgba(0, 0, 0, 0.72);
+      white-space: nowrap;
     }
 
-    .theme-toggle:active {
-      transform: scale(0.97);
-    }
-
-    .theme-toggle__icon {
-      width: 16px;
-      height: 16px;
-      display: block;
+    .pill svg {
+      width: 14px;
+      height: 14px;
       flex-shrink: 0;
     }
 
-    .theme-toggle__icon--sun {
-      display: none;
+    /* Entrance: same timing as the old gsap.from (0.75s, power3.out, 0.05s stagger) */
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(16px); }
     }
-
-    .theme-toggle__icon--moon {
-      display: block;
+    .headline, .subline, .pill {
+      animation: rise 0.75s cubic-bezier(0.165, 0.84, 0.44, 1) backwards;
     }
+    .subline { animation-delay: 0.05s; }
+    .pill:nth-child(1) { animation-delay: 0.1s; }
+    .pill:nth-child(2) { animation-delay: 0.15s; }
+    .pill:nth-child(3) { animation-delay: 0.2s; }
+    .pill:nth-child(4) { animation-delay: 0.25s; }
+    .pill:nth-child(5) { animation-delay: 0.3s; }
+    .pill:nth-child(6) { animation-delay: 0.35s; }
 
-    @media (prefers-color-scheme: dark) {
-      .theme-toggle__icon--sun {
-        display: block;
-      }
-
-      .theme-toggle__icon--moon {
-        display: none;
-      }
-    }
-
-    body:has(#theme-toggle:checked) .theme-toggle__icon--sun {
-      display: block;
-    }
-
-    body:has(#theme-toggle:checked) .theme-toggle__icon--moon {
-      display: none;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      body:has(#theme-toggle:checked) .theme-toggle__icon--sun {
-        display: none;
-      }
-
-      body:has(#theme-toggle:checked) .theme-toggle__icon--moon {
-        display: block;
-      }
-    }
-
-    .theme-toggle__track,
-    .flip-toggle__track {
-      position: relative;
-      width: 34px;
-      height: 20px;
-      border-radius: 9999px;
-      background: var(--toggle-track);
-      transition: background-color 0.25s ease;
-    }
-
-    .theme-toggle__thumb,
-    .flip-toggle__thumb {
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: var(--toggle-thumb);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      .theme-toggle__thumb {
-        transform: translateX(14px);
-      }
-    }
-
-    body:has(#theme-toggle:checked) .theme-toggle__thumb {
-      transform: translateX(14px);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      body:has(#theme-toggle:checked) .theme-toggle__thumb {
-        transform: translateX(0);
-      }
-    }
-
-    /* Bottom-right 3D Flip Toggle */
-    .flip-toggle {
-      position: fixed;
-      bottom: 20px;
-      right: 24px;
-      z-index: 20;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 10px 6px 12px;
-      border-radius: 9999px;
-      background: var(--toggle-bg);
-      border: 1px solid var(--toggle-border);
-      color: var(--toggle-fg);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      cursor: pointer;
-      user-select: none;
-      font-size: 13px;
-      font-weight: 500;
-      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.15s ease;
-    }
-
-    .flip-toggle:active {
-      transform: scale(0.97);
-    }
-
-    body:has(#flip-toggle:checked) .flip-toggle__track {
-      background: #3489FE;
-    }
-
-    body:has(#flip-toggle:checked) .flip-toggle__thumb {
-      transform: translateX(14px);
-    }
-
-    /* Main Auth / Hero Section */
-    .hero-section {
-      position: relative;
+    /* 3D Carousel Ring */
+    .ring-wrapper {
       width: 100%;
-      height: 100vh;
-      min-height: 640px;
+      margin-top: auto;
+      padding-top: 28px;
+    }
+
+    .stage {
+      perspective: 1800px;
+      perspective-origin: 50% 50%;
+      cursor: grab;
+      touch-action: pan-y;
+      -webkit-user-select: none;
+      user-select: none;
+      width: 100%;
+      height: 380px;
+      position: relative;
       overflow: hidden;
-      isolation: isolate;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 6% 94%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 6% 94%, transparent);
     }
 
-    /* =========================================================
-       RADIAL ORBIT ANIMATION
-       ========================================================= */
-    .radial-orbit {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      background: transparent;
-      isolation: isolate;
-      pointer-events: none;
-      z-index: 0;
+    .stage.is-dragging {
+      cursor: grabbing;
     }
 
-    .radial-orbit__stage {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      background: var(--bg);
-      contain: layout paint style;
-      animation: radial-orbit-reveal 0.5s ease-out both;
-    }
-
-    .radial-orbit__glow {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 820px;
-      height: 820px;
-      transform: translate(-50%, -50%);
-      background: var(--orbit-glow);
-      filter: blur(12px);
-      pointer-events: none;
-    }
-
-    .radial-orbit__rings {
-      position: absolute;
-      inset: 0;
-    }
-
-    .radial-orbit__ring {
-      position: absolute;
-      left: 50%;
-      top: 50%;
+    .belt {
       width: 0;
       height: 0;
-      animation-name: radial-orbit-spin;
-      animation-timing-function: linear;
-      animation-iteration-count: infinite;
+      transform-style: preserve-3d;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: rotateX(-6deg);
+    }
+
+    .wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: max-content;
+      transform-origin: 0 0;
+      transform-style: preserve-3d;
       will-change: transform;
     }
 
-    /* Ring 0 stays hidden on standard viewports (matching the reference's b <= 1.22 center exclusion)
-       and appears on large/ultrawide displays where its radius clears the center stack. */
-    .radial-orbit__ring--0 {
-      --orbit-radius: max(19.2vw, 32vh);
-      --orbit-duration: 110s;
-      --flip-duration: 10s;
-      animation-duration: var(--orbit-duration);
-      display: none;
-    }
-
-    @media (min-width: 1850px) and (min-height: 1050px) {
-      .radial-orbit__ring--0 {
-        display: block;
-      }
-    }
-
-    .radial-orbit__ring--1 {
-      --orbit-radius: max(33vw, 55vh);
-      --orbit-duration: 88s;
-      --flip-duration: 8s;
-      animation-duration: var(--orbit-duration);
-    }
-
-    .radial-orbit__ring--2 {
-      --orbit-radius: max(49.8vw, 83vh);
-      --orbit-duration: 68s;
-      --flip-duration: 6s;
-      animation-duration: var(--orbit-duration);
-    }
-
-    .radial-orbit__card {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 0;
-      height: 0;
-      transform-origin: 0 0;
-      transform: rotate(var(--orbit-angle)) translateY(calc(var(--orbit-radius) * -1));
-      perspective: 900px;
-    }
-
-    .radial-orbit__frame {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: var(--orbit-width);
-      height: var(--orbit-height);
-      transform-origin: center;
-      transform: translate(-50%, -50%);
-      opacity: var(--orbit-opacity, 1);
-      transition: opacity 0.12s linear;
-    }
-
-    body:has(#flip-toggle:checked) .radial-orbit__frame {
-      animation: radial-orbit-flip-3d var(--flip-duration) linear infinite;
-    }
-
-    @keyframes radial-orbit-flip-3d {
-      0% { transform: translate(-50%, -50%) rotateY(0deg); }
-      100% { transform: translate(-50%, -50%) rotateY(360deg); }
-    }
-
-    /* Browser Card Frame */
-    .radial-orbit__browser {
-      width: 100%;
-      height: 100%;
-      background: #ffffff;
-      border: 1px solid rgba(0, 0, 0, 0.12);
-      border-radius: 7px;
-      box-shadow: 0 18px 44px hsla(0, 0%, 7%, 0.16), 0 4px 12px hsla(0, 0%, 7%, 0.08);
+    .card {
+      width: 537px;
+      height: 300px;
+      background: #14161a;
+      border-radius: 12px;
+      position: relative;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
+      box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.35);
+      will-change: filter, opacity;
     }
 
-    .radial-orbit__browser-bar {
-      flex: 0 0 15px;
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      padding: 0 6px;
-      background: #f3f4f6;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.07);
-    }
-
-    .radial-orbit__browser-bar i {
-      flex: 0 0 auto;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-    }
-
-    .radial-orbit__browser-bar i:first-child {
-      background: #ff5f56;
-    }
-
-    .radial-orbit__browser-bar i:nth-child(2) {
-      background: #ffbd2e;
-    }
-
-    .radial-orbit__browser-bar i:nth-child(3) {
-      background: #27c93f;
-    }
-
-    .radial-orbit__browser-bar span {
-      flex: 1;
-      height: 5px;
-      margin-left: 2px;
-      border-radius: 4px;
-      background: rgba(0, 0, 0, 0.07);
-    }
-
-    .radial-orbit__browser-image {
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-      background: linear-gradient(135deg, #eef2f7 0%, #dde5f0 100%);
-    }
-
-    .radial-orbit__browser-image img,
-    .radial-orbit__phone img {
-      display: block;
+    .shot {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: top center;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
     }
 
-    /* Phone Card Frame */
-    .radial-orbit__phone {
-      position: relative;
+    .rim {
+      pointer-events: none;
+      border: 1px solid rgba(127, 127, 127, 0.35);
+      border-radius: 12px;
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+    }
+
+    /* Custom Website Card Mockups (for cards without external photos) */
+    .mock {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
-      background: #1b1b1d;
-      border: 4px solid #1b1b1d;
-      border-radius: 24px;
-      box-shadow: 0 18px 44px hsla(0, 0%, 7%, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
-    }
-
-    .radial-orbit__phone img {
-      border-radius: 20px;
-    }
-
-    .radial-orbit__phone-island {
-      position: absolute;
-      top: 7px;
-      left: 50%;
-      width: 30%;
-      height: 6px;
-      transform: translateX(-50%);
-      border-radius: 999px;
-      background: #000000;
-      z-index: 1;
-    }
-
-    /* Overlays */
-    .radial-orbit__center-shade,
-    .radial-orbit__vignette,
-    .radial-orbit__bottom-fade {
-      position: absolute;
       pointer-events: none;
+      user-select: none;
     }
 
-    .radial-orbit__center-shade {
+    /* Card: CELSIUS / ESSENTIAL ENERGY */
+    .mock-celsius {
+      background: radial-gradient(circle at 50% 48%, #261b12 0%, #070708 58%, #030304 100%);
+      color: #fff;
+      padding: 14px 18px;
+      justify-content: space-between;
+    }
+    .mock-celsius .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 7px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.65);
+    }
+    .mock-celsius .can {
+      position: absolute;
       left: 50%;
-      top: 50%;
-      width: 760px;
-      height: 600px;
+      top: 52%;
       transform: translate(-50%, -50%);
-      background: var(--orbit-center-shade);
+      width: 22%;
+      height: 76%;
+      border-radius: 14px 14px 10px 10px;
+      background: linear-gradient(90deg, #6e6f73 0%, #e5e6e8 22%, #ffffff 42%, #b5b7bc 68%, #47484c 100%);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.85), inset 0 4px 8px rgba(255,255,255,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-
-    .radial-orbit__vignette {
-      inset: 0;
-      background: var(--orbit-vignette);
+    .mock-celsius .can::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 8%;
+      right: 8%;
+      height: 7px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #888, #fff, #777);
     }
-
-    .radial-orbit__bottom-fade {
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 54%;
-      background: var(--orbit-bottom-fade);
+    .mock-celsius .can-brand {
+      font-family: var(--font-outfit);
+      font-weight: 800;
+      font-size: clamp(11px, 1.5vw, 18px);
+      letter-spacing: -0.02em;
+      color: #ea580c;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.4);
     }
-
-    @keyframes radial-orbit-spin {
-      0% {
-        transform: rotate(0deg);
-      }
-
-      100% {
-        transform: rotate(360deg);
-      }
-    }
-
-    @keyframes radial-orbit-reveal {
-      0% {
-        opacity: 0;
-      }
-
-      100% {
-        opacity: 1;
-      }
-    }
-
-    @keyframes radial-auth-methods-reveal {
-      0% {
-        opacity: 0;
-        transform: translateY(-4px);
-      }
-
-      100% {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-
-      .radial-orbit__ring,
-      .radial-orbit__stage {
-        animation: none;
-      }
-
-      .radial-orbit__frame {
-        transition: none;
-      }
-    }
-
-    @media (max-width: 767px) {
-      .radial-orbit {
-        display: none;
-      }
-    }
-
-    /* =========================================================
-       CENTER HERO & AUTH STACK
-       ========================================================= */
-    .hero-center {
+    .mock-celsius .hero-type {
       position: relative;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
-      width: 100%;
-      max-width: 440px;
-      text-align: center;
+      z-index: 2;
+      font-family: var(--font-outfit);
+      font-weight: 800;
+      font-size: clamp(18px, 2.5vw, 34px);
+      line-height: 0.92;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+    }
+    .mock-celsius .accent-dot {
+      color: #ea580c;
     }
 
-    .center-placeholder {
-      width: 100%;
-      max-width: 360px;
-      min-height: 220px;
-      padding: 32px 24px;
-      border-radius: 20px;
-      border: 1.5px dashed rgba(128, 128, 128, 0.3);
-      background: rgba(128, 128, 128, 0.04);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      color: var(--muted-fg);
-      font-size: 15px;
-      font-weight: 500;
+    /* Card: RICHARD (Architecture) */
+    .mock-richard {
+      background: #f5f4f1;
+      color: #151515;
+      padding: 14px 18px;
+      justify-content: space-between;
+    }
+    .mock-richard .sketch-house {
+      position: absolute;
+      top: 10%;
+      left: 52%;
+      transform: translateX(-50%);
+      width: 36%;
+      opacity: 0.85;
+    }
+    .mock-richard .big-outline {
+      font-family: var(--font-outfit);
+      font-weight: 700;
+      font-size: clamp(44px, 6.2vw, 86px);
+      line-height: 0.85;
+      letter-spacing: -0.04em;
+      color: transparent;
+      -webkit-text-stroke: 1px rgba(20, 20, 20, 0.72);
+      margin-top: auto;
+      white-space: nowrap;
     }
 
-    .center-placeholder__title {
-      color: var(--fg);
-      font-size: 18px;
+    /* Card: MERIDIAN (Botanical Water) */
+    .mock-meridian {
+      background: linear-gradient(180deg, #fafafa 0%, #f0f1f3 100%);
+      color: #111;
+      padding: 14px 18px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mock-meridian .nav {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(0,0,0,0.55);
+    }
+    .mock-meridian .center-lockup {
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: auto 0;
+    }
+    .mock-meridian .wordmark {
+      font-family: var(--font-outfit);
+      font-weight: 800;
+      font-size: clamp(22px, 3vw, 42px);
+      letter-spacing: -0.04em;
+      color: #111;
+    }
+    .mock-meridian .bottle {
+      position: absolute;
+      width: 11%;
+      height: 150%;
+      border-radius: 12px 12px 6px 6px;
+      background: linear-gradient(90deg, rgba(160,210,220,0.75), rgba(245,252,255,0.95), rgba(140,195,205,0.8));
+      border: 1px solid rgba(0,0,0,0.12);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mock-meridian .bottle::before {
+      content: '';
+      position: absolute;
+      top: -12px;
+      width: 44%;
+      height: 12px;
+      background: #c8cfd4;
+      border-radius: 3px 3px 0 0;
+    }
+
+    /* Card: ALPINE / SKI */
+    .mock-alpine {
+      background: linear-gradient(155deg, #2a4766 0%, #6d94b8 48%, #e4ecf4 100%);
+      color: #fff;
+      padding: 16px 20px;
+      justify-content: space-between;
+    }
+    .mock-alpine .mtn {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(165deg, transparent 52%, rgba(255,255,255,0.92) 52.5%),
+        linear-gradient(200deg, transparent 58%, rgba(215,230,245,0.75) 58.5%);
+    }
+    .mock-alpine .content {
+      position: relative;
+      z-index: 2;
+      margin-top: auto;
+    }
+    .mock-alpine h3 {
+      margin: 0;
+      font-family: var(--font-outfit);
+      font-size: clamp(16px, 2vw, 26px);
+      font-weight: 700;
+      color: #0f1f33;
+      letter-spacing: -0.02em;
+    }
+
+    /* Card: VELO / FINTECH */
+    .mock-velo {
+      background: radial-gradient(circle at 75% 25%, #27375e 0%, #0d111a 68%);
+      color: #f8fafc;
+      padding: 16px 20px;
+      justify-content: space-between;
+    }
+    .mock-velo .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: rgba(99, 102, 241, 0.22);
+      border: 1px solid rgba(129, 140, 248, 0.4);
+      font-size: 8px;
+      color: #c7d2fe;
+      width: max-content;
+    }
+    .mock-velo .title {
+      font-family: var(--font-outfit);
+      font-size: clamp(16px, 2vw, 26px);
       font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      max-width: 75%;
+    }
+    .mock-velo .bars {
+      display: flex;
+      gap: 6px;
+      align-items: flex-end;
+      height: 54px;
+    }
+    .mock-velo .bar {
+      flex: 1;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(180deg, #818cf8, rgba(99, 102, 241, 0.15));
+    }
+
+    /* Card: ATELIER / EDITORIAL */
+    .mock-atelier {
+      background: #eae4dc;
+      color: #1f1b16;
+      padding: 16px 20px;
+      justify-content: space-between;
+    }
+    .mock-atelier .serif {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(18px, 2.3vw, 32px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+    }
+    .mock-atelier .swatch-row {
+      display: flex;
+      gap: 8px;
+    }
+    .mock-atelier .swatch {
+      flex: 1;
+      height: 68px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #c7b8a5, #8f7a64);
+    }
+
+    /* Card: KINETIC / STUDIO */
+    .mock-kinetic {
+      background: #121214;
+      color: #fff;
+      padding: 16px 20px;
+      justify-content: space-between;
+    }
+    .mock-kinetic .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .mock-kinetic .headline-k {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-outfit);
+      font-size: clamp(18px, 2.2vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .mock-kinetic .pill-k {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      padding: 5px 12px;
+      border-radius: 99px;
+      background: #e11d48;
+      font-size: 9px;
+      font-weight: 600;
+      width: max-content;
+    }
+
+    /* Card: NORDIC / SaaS */
+    .mock-nordic {
+      background: linear-gradient(140deg, #e8f0f7 0%, #ffffff 55%, #dce8f2 100%);
+      color: #0f172a;
+      padding: 16px 20px;
+      justify-content: space-between;
+    }
+    .mock-nordic .title-n {
+      font-family: var(--font-outfit);
+      font-size: clamp(16px, 2vw, 26px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .mock-nordic .glass-panel {
+      height: 55%;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mock-nordic .line {
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.1);
     }
   </style>
 </head>
-
 <body>
-  <input type="checkbox" id="theme-toggle" class="theme-toggle-input" aria-label="Toggle dark and light mode" />
-  <input type="checkbox" id="flip-toggle" class="theme-toggle-input" aria-label="Toggle 3D flip animation" />
+  <section class="hero">
+    <div aria-hidden="true" class="ambient-layer">
+      <div class="ambient-glow-1"></div>
+      <div class="ambient-glow-2"></div>
+      <div class="ambient-glow-3"></div>
+    </div>
 
-  <header class="site-header">
-    <label for="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
-      <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="4"></circle>
-        <path
-          d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41">
-        </path>
-      </svg>
-      <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-      </svg>
-      <span class="theme-toggle__track" aria-hidden="true">
-        <span class="theme-toggle__thumb"></span>
-      </span>
-    </label>
-  </header>
+    <div class="stack">
+      <div class="copy">
+        <h1 class="headline">Websites for companies that refuse to look average</h1>
+        <p class="subline">A full-time web team for companies that can’t afford to look ordinary.</p>
 
-  <section class="hero-section" data-section="authentication">
-    <!-- Concentric Radial Orbit Animation -->
-    <div class="radial-orbit" aria-hidden="true" data-radial-orbit="true">
-      <div class="radial-orbit__stage">
-        <div class="radial-orbit__glow"></div>
+        <div class="pills">
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"></path>
+            </svg>
+            Design
+          </span>
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 6l-6 6 6 6M16 6l6 6-6 6"></path>
+            </svg>
+            Development
+          </span>
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5"></circle>
+              <path d="M15.2 15.2L21 21"></path>
+            </svg>
+            SEO
+          </span>
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3.5l1.4 5.2L18.5 10l-5.1 1.3L12 16.5l-1.4-5.2L5.5 10l5.1-1.3L12 3.5z"></path>
+            </svg>
+            AI search
+          </span>
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"></path>
+              <circle cx="12" cy="10" r="2.2"></circle>
+            </svg>
+            Maps ranking
+          </span>
+          <span class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"></path>
+            </svg>
+            Hosting
+          </span>
+        </div>
+      </div>
 
-        <div class="radial-orbit__rings">
-          <!-- RING 0: 6 phone cards, duration 110s, scale 0.82 (105.0px x 219.8px) -->
-          <div class="radial-orbit__ring radial-orbit__ring--0">
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 18deg; --orbit-width: 105.0px; --orbit-height: 219.8px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/07-quiz-history.png" alt="" loading="eager" draggable="false" /></div>
+      <div class="ring-wrapper">
+        <div class="stage" id="stage" role="region" aria-label="Selected projects 3D showcase">
+          <div class="belt" id="belt">
+            <!-- Card 0: CELSIUS (Center Front on initial load) -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-celsius">
+                  <div class="top-bar">
+                    <span>CELSIUS</span>
+                    <span>THE DRINK &nbsp; ABOUT THE CAN &nbsp; FLAVORS</span>
+                    <span>SHOP NOW</span>
+                  </div>
+                  <div class="can"><span class="can-brand">CELSIUS</span></div>
+                  <div class="hero-type">ESSENTIAL<br />ENERGY<span class="accent-dot">.</span></div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 78deg; --orbit-width: 105.0px; --orbit-height: 219.8px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/08-saved-articles.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 138deg; --orbit-width: 105.0px; --orbit-height: 219.8px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/09-notes.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 198deg; --orbit-width: 105.0px; --orbit-height: 219.8px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/01-cancer-types.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 258deg; --orbit-width: 105.0px; --orbit-height: 219.8px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/02-trending-news.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 318deg; --orbit-width: 105.0px; --orbit-height: 219.8px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/03-quick-tips.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-          </div>
 
-          <!-- RING 1: 7 phone cards, duration 88s, scale 0.95 (121.6px x 254.6px) -->
-          <div class="radial-orbit__ring radial-orbit__ring--1">
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 8deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/01-cancer-types.png" alt="" loading="eager" draggable="false" /></div>
+            <!-- Card 1: MERIDIAN (Right Front on initial load) -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-meridian">
+                  <div class="nav">
+                    <span>MERIDIAN</span>
+                    <span>MINERALS &nbsp; SOURCE &nbsp; JOURNAL</span>
+                    <span>ORDER</span>
+                  </div>
+                  <div class="center-lockup">
+                    <div class="wordmark">MERIDIAN</div>
+                    <div class="bottle"></div>
+                  </div>
+                  <div class="nav" style="justify-content:center; opacity:0.5;">
+                    <span>PURE ALPINE HYDRATION — EST. 2024</span>
+                  </div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 59.43deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/02-trending-news.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 110.86deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/03-quick-tips.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 162.29deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/04-quiz-setup.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 213.71deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/05-quiz-question.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 265.14deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/06-quiz-review.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 316.57deg; --orbit-width: 121.6px; --orbit-height: 254.6px; --orbit-opacity: 1;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/07-quiz-history.png" alt="" loading="eager" draggable="false" /></div>
-              </div>
-            </div>
-          </div>
 
-          <!-- RING 2: 8 phone cards, duration 68s, scale 0.72, opacity 0.85 (92.2px x 193.0px) -->
-          <div class="radial-orbit__ring radial-orbit__ring--2">
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 14deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/08-saved-articles.png" alt="" loading="eager" draggable="false" /></div>
+            <!-- Card 2: Alpine Ski -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-alpine">
+                  <div class="mtn"></div>
+                  <div class="content">
+                    <h3>Vail Backcountry</h3>
+                  </div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 59deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/09-notes.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 3: Blue Point Yachting (Real asset) -->
+            <div class="wrap">
+              <div class="card">
+                <img src="assets/bluepoint.webp" alt="Blue Point Yachting" class="shot" draggable="false" decoding="async" />
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 104deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/01-cancer-types.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 4: Velo Fintech -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-velo">
+                  <span class="badge">TREASURY OS</span>
+                  <div class="title">Real-time liquidity for modern CFOs.</div>
+                  <div class="bars">
+                    <div class="bar" style="height:40%"></div>
+                    <div class="bar" style="height:65%"></div>
+                    <div class="bar" style="height:52%"></div>
+                    <div class="bar" style="height:85%"></div>
+                    <div class="bar" style="height:100%"></div>
+                  </div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 149deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/02-trending-news.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 5: iSushi (Real asset) -->
+            <div class="wrap">
+              <div class="card">
+                <img src="assets/isushi.webp" alt="iSushi" class="shot" draggable="false" decoding="async" />
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 194deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/03-quick-tips.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 6: Atelier Editorial -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-atelier">
+                  <div style="font-size:8px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.6">ATELIER MONARCH</div>
+                  <div class="serif">Spaces shaped by light &amp; timber.</div>
+                  <div class="swatch-row">
+                    <div class="swatch"></div>
+                    <div class="swatch" style="background:linear-gradient(135deg,#a9927d,#5e503f)"></div>
+                    <div class="swatch" style="background:linear-gradient(135deg,#d6ccc2,#b0a295)"></div>
+                  </div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 239deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/04-quiz-setup.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 7: Cipher (Real asset) -->
+            <div class="wrap">
+              <div class="card">
+                <img src="assets/cipher.webp" alt="Cipher" class="shot" draggable="false" decoding="async" />
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 284deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/05-quiz-question.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 8: Nordic SaaS -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-nordic">
+                  <div class="title-n">Klara Cloud Analytics</div>
+                  <div class="glass-panel">
+                    <div class="line" style="width:45%"></div>
+                    <div class="line" style="width:82%"></div>
+                    <div class="line" style="width:68%"></div>
+                    <div class="line" style="width:90%"></div>
+                  </div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
-            <div class="radial-orbit__card"
-              style="--orbit-angle: 329deg; --orbit-width: 92.2px; --orbit-height: 193.0px; --orbit-opacity: 0.85;">
-              <div class="radial-orbit__frame">
-                <div class="radial-orbit__phone"><span class="radial-orbit__phone-island"></span><img
-                    src="images/06-quiz-review.png" alt="" loading="eager" draggable="false" /></div>
+
+            <!-- Card 9: Kinetic Studio -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-kinetic">
+                  <div class="grid-bg"></div>
+                  <div class="pill-k">DESIGN ENGINEERING</div>
+                  <div class="headline-k">Built to convert.<br />Engineered to last.</div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <!-- Card 10: RICHARD Architecture (Left Front on initial load) -->
+            <div class="wrap">
+              <div class="card">
+                <div class="mock mock-richard">
+                  <div style="font-size:8px;letter-spacing:0.12em;opacity:0.55">STUDIO RICHARD — ARCHITECTS</div>
+                  <svg class="sketch-house" viewBox="0 0 220 120" fill="none" stroke="#2a2a2a" stroke-width="1.3">
+                    <path d="M20 95 L110 25 L200 95" />
+                    <path d="M40 80 L40 110 L180 110 L180 80" />
+                    <path d="M75 110 L75 70 L105 70 L105 110" />
+                    <rect x="125" y="72" width="32" height="24" />
+                    <path d="M110 25 L110 60 M65 58 L155 58" stroke-opacity="0.45" />
+                  </svg>
+                  <div class="big-outline">RICHARD</div>
+                </div>
+                <div class="rim" aria-hidden="true"></div>
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      <div class="radial-orbit__center-shade"></div>
-      <div class="radial-orbit__vignette"></div>
-      <div class="radial-orbit__bottom-fade"></div>
-    </div>
-
-    <!-- Center Placeholder -->
-    <div class="hero-center">
-      <div class="center-placeholder">
-        <span class="center-placeholder__title">Center Content</span>
-        <span>Place your elements here</span>
-      </div>
     </div>
   </section>
 
-  <label for="flip-toggle" class="flip-toggle" title="Toggle 3D flip on orbiting cards">
-    <span>3D Flip</span>
-    <span class="flip-toggle__track" aria-hidden="true">
-      <span class="flip-toggle__thumb"></span>
-    </span>
-  </label>
-</body>
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      const belt = document.getElementById('belt');
+      const wraps = Array.from(document.querySelectorAll('.wrap'));
+      const cards = wraps.map((w) => w.querySelector('.card'));
+      const total = wraps.length;
+      const stepDeg = 360 / total;
 
+      const CARD_W = 537;
+      const CARD_GAP = 30;
+      const CIRCUMFERENCE = total * (CARD_W + CARD_GAP);
+      const BASE_RADIUS = CIRCUMFERENCE / (2 * Math.PI);
+
+      let scale = 1;
+      let desktop = true;
+      function syncViewport() {
+        const w = stage.clientWidth || 1440;
+        scale = Math.max(0.58, Math.min(1, w / 1440));
+        desktop = window.innerWidth > 768;
+        stage.style.height = `${Math.round(380 * scale)}px`;
+        stage.style.perspective = `${Math.round(1800 * scale)}px`;
+      }
+      syncViewport();
+
+      // Coalesce resize bursts into one layout read/write per frame
+      let resizeQueued = false;
+      window.addEventListener('resize', () => {
+        if (resizeQueued) return;
+        resizeQueued = true;
+        requestAnimationFrame(() => {
+          resizeQueued = false;
+          syncViewport();
+          renderRing();
+        });
+      });
+
+      const state = {
+        rotation: 0,
+        speed: -0.075, // smooth continuous rotation (deg per ~16ms frame)
+        targetSpeed: -0.075,
+        isDragging: false
+      };
+
+      function normalizeAngle(deg) {
+        let a = ((deg % 360) + 360) % 360;
+        if (a > 180) a -= 360;
+        return a;
+      }
+
+      // Last values written per card, so unchanged opacity/filter never touch the DOM
+      const lastOpacity = new Array(total).fill('');
+      const lastFilter = new Array(total).fill('');
+
+      function renderRing() {
+        const e = BASE_RADIUS * scale;
+        const pre = `translate3d(0,0,${(-e).toFixed(1)}px) rotateY(`;
+        const mid = `deg) translate3d(0,0,${e.toFixed(1)}px)`;
+        const post = ` scale(${scale}) translate(-50%,-50%)`;
+
+        for (let i = 0; i < total; i++) {
+          const wrap = wraps[i];
+          const card = cards[i];
+          const angleDeg = normalizeAngle(i * stepDeg + state.rotation);
+          const isBack = Math.abs(angleDeg) > 90;
+          const s = (1 - Math.cos((angleDeg * Math.PI) / 180)) / 2;
+
+          // Keep filter/opacity on inner .card so .wrap preserves true 3D space
+          const blurPx = desktop ? Math.round(6 * Math.pow(s, 1.3) * 4) / 4 : 0;
+          const opacity = isBack ? 1 - 0.55 * Math.pow((s - 0.5) / 0.5, 0.9) : 1;
+
+          const opacityStr = opacity.toFixed(2);
+          if (opacityStr !== lastOpacity[i]) {
+            lastOpacity[i] = opacityStr;
+            card.style.opacity = opacityStr;
+          }
+          const filterStr = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+          if (filterStr !== lastFilter[i]) {
+            lastFilter[i] = filterStr;
+            card.style.filter = filterStr;
+          }
+          wrap.style.transform =
+            pre + angleDeg.toFixed(2) + mid + (isBack ? ' rotateY(180deg)' : '') + post;
+        }
+      }
+
+      // Lay the ring out immediately; GSAP (deferred) only drives motion
+      renderRing();
+
+      function tick(_, deltaTime) {
+        const dtFactor = Math.min(deltaTime, 50) / 16.6667;
+        if (!state.isDragging) {
+          state.speed += (state.targetSpeed - state.speed) * 0.06;
+          state.rotation += state.speed * dtFactor;
+        }
+        renderRing();
+      }
+
+      // Run the ticker only while the carousel is on screen
+      let ticking = false;
+      let onScreen = true;
+      function updateTicker() {
+        if (!window.gsap) return;
+        if (onScreen && !ticking) {
+          gsap.ticker.add(tick);
+          ticking = true;
+        } else if (!onScreen && ticking) {
+          gsap.ticker.remove(tick);
+          ticking = false;
+        }
+      }
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          onScreen = entries[entries.length - 1].isIntersecting;
+          updateTicker();
+        }).observe(stage);
+      }
+      // Deferred scripts have executed by DOMContentLoaded
+      if (window.gsap) updateTicker();
+      else document.addEventListener('DOMContentLoaded', updateTicker);
+
+      // Gentle slow-down on hover
+      stage.addEventListener('mouseenter', () => {
+        if (!state.isDragging) state.targetSpeed = -0.02;
+      });
+      stage.addEventListener('mouseleave', () => {
+        if (!state.isDragging) state.targetSpeed = -0.075;
+      });
+
+      // Pointer drag-to-spin with GSAP inertia
+      let startX = 0;
+      let startRot = 0;
+      let lastX = 0;
+      let velocity = 0;
+      let inertiaTween = null;
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (inertiaTween) inertiaTween.kill();
+        state.isDragging = true;
+        stage.classList.add('is-dragging');
+        stage.setPointerCapture(e.pointerId);
+        startX = e.clientX;
+        lastX = e.clientX;
+        startRot = state.rotation;
+        velocity = 0;
+      });
+
+      stage.addEventListener('pointermove', (e) => {
+        if (!state.isDragging) return;
+        const dx = e.clientX - startX;
+        velocity = (e.clientX - lastX) * 0.18;
+        lastX = e.clientX;
+        state.rotation = startRot + dx * 0.16;
+      });
+
+      function endDrag(e) {
+        if (!state.isDragging) return;
+        state.isDragging = false;
+        stage.classList.remove('is-dragging');
+        if (e.pointerId !== undefined && stage.hasPointerCapture(e.pointerId)) {
+          stage.releasePointerCapture(e.pointerId);
+        }
+        if (window.gsap && Math.abs(velocity) > 0.05) {
+          inertiaTween = gsap.to(state, {
+            rotation: state.rotation + velocity * 14,
+            duration: 1.1,
+            ease: 'power3.out'
+          });
+        }
+      }
+
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+    })();
+  </script>
+</body>
 </html>

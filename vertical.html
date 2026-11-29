@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concave Vertical 3D Strip — GSAP ScrollTrigger</title>
+  <!-- GSAP + ScrollTrigger CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0a0a0c;
+      --ink: #f5f3ee;
+      --muted: rgba(245, 243, 238, 0.52);
+      --accent: #ff4500;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Scroll distance for ScrollTrigger */
+    .scroll-spacer {
+      height: 550vh;
+    }
+
+    /* Minimal floating counter & title at bottom */
+    .stage-info {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(15, 15, 18, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+      z-index: 30;
+      white-space: nowrap;
+    }
+
+    .stage-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    /* Centered 3D Concave Drum Viewport */
+    .strip-viewport {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: clamp(380px, 56vw, 760px);
+      height: 100vh;
+      perspective: 950px;
+      perspective-origin: 50% 50%;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 20;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    }
+
+    .strip-viewport.is-dragging {
+      cursor: grabbing;
+    }
+
+    .strip-wheel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+    }
+
+    /* Concave 3D Card */
+    .thumb-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .thumb-card {
+      position: relative;
+      width: clamp(320px, 42vw, 560px);
+      height: clamp(200px, 26vw, 340px);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #17171b;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 22px 26px;
+      will-change: filter, opacity;
+      transition: border-color 0.2s ease;
+      cursor: pointer;
+    }
+
+    .thumb-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .thumb-card.is-center {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(255, 69, 0, 0.45), 0 24px 60px rgba(0, 0, 0, 0.8);
+    }
+
+    .thumb-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.65);
+      z-index: 2;
+    }
+
+    .thumb-mock-ui {
+      position: relative;
+      z-index: 2;
+      margin: auto 0;
+    }
+
+    .thumb-mock-ui strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+      color: #ffffff;
+    }
+
+    .thumb-mock-ui span {
+      display: block;
+      margin-top: 5px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .thumb-bar {
+      height: 4px;
+      width: 42%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      z-index: 2;
+    }
+
+    .thumb-glow {
+      position: absolute;
+      right: -24px;
+      bottom: -24px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      opacity: 0.4;
+      filter: blur(14px);
+      pointer-events: none;
+    }
+
+    /* Light-theme card variant for visual contrast like the reference */
+    .thumb-card--light {
+      color: #111112;
+    }
+    .thumb-card--light .thumb-top,
+    .thumb-card--light .thumb-mock-ui span {
+      color: rgba(17, 17, 18, 0.65);
+    }
+    .thumb-card--light .thumb-mock-ui strong {
+      color: #111112;
+    }
+    .thumb-card--light .thumb-bar {
+      background: rgba(17, 17, 18, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-info">
+    <div class="stage-kicker">
+      <span id="activeIndex">01 / 09</span>
+      <span>•</span>
+      <span id="activeTag">Fintech / Brand</span>
+    </div>
+    <h1 class="stage-title" id="activeTitle">Fliq Credit Card</h1>
+  </div>
+
+  <aside class="strip-viewport" aria-label="Project thumbnails">
+    <div class="strip-wheel" id="stripWheel"></div>
+  </aside>
+
+  <main class="scroll-spacer" id="scrollSpacer"></main>
+
+  <script>
+    (function () {
+      gsap.registerPlugin(ScrollTrigger);
+
+      const PROJECTS = [
+        { title: 'Fliq Credit Card', tag: 'Fintech / Brand',   bg: 'linear-gradient(155deg, #161829, #090a12)', glow: '#6366f1', light: false },
+        { title: 'Home Collective',  tag: 'Real Estate',       bg: 'linear-gradient(155deg, #ffffff, #ebe8e1)', glow: '#ff4500', light: true  },
+        { title: 'Patrick Fisher',   tag: 'Creative Dev',      bg: 'linear-gradient(155deg, #0d1626, #060911)', glow: '#22d3ee', light: false },
+        { title: 'Veloce Private',   tag: 'Transport / Lux',   bg: 'linear-gradient(155deg, #2b221a, #120e0b)', glow: '#f59e0b', light: false },
+        { title: 'Meridian Water',   tag: 'E-Commerce',        bg: 'linear-gradient(155deg, #f3f5f7, #dfe4ea)', glow: '#38bdf8', light: true  },
+        { title: 'Cipher Security',  tag: 'Enterprise SaaS',   bg: 'linear-gradient(155deg, #1d1638, #0b0818)', glow: '#a855f7', light: false },
+        { title: 'Celsius Energy',   tag: 'Brand Campaign',    bg: 'linear-gradient(155deg, #3a1708, #140702)', glow: '#ff4500', light: false },
+        { title: 'Atelier Richard',  tag: 'Architecture',      bg: 'linear-gradient(155deg, #f7f4ee, #e6e0d4)', glow: '#d97706', light: true  },
+        { title: 'Aether Cloud',     tag: 'AI Infrastructure', bg: 'linear-gradient(155deg, #0e2a38, #061218)', glow: '#2dd4bf', light: false }
+      ];
+
+      const wheel = document.getElementById('stripWheel');
+      const activeIndexEl = document.getElementById('activeIndex');
+      const activeTitleEl = document.getElementById('activeTitle');
+      const activeTagEl = document.getElementById('activeTag');
+
+      // Build cards
+      const items = PROJECTS.map((p, i) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'thumb-wrap';
+
+        const card = document.createElement('div');
+        card.className = `thumb-card${p.light ? ' thumb-card--light' : ''}`;
+        card.dataset.index = i;
+        card.tabIndex = 0;
+        card.style.background = p.bg;
+        card.innerHTML = `
+          <div class="thumb-glow" style="background: ${p.glow};"></div>
+          <div class="thumb-top">
+            <span>${String(i + 1).padStart(2, '0')}</span>
+            <span>CASE STUDY</span>
+          </div>
+          <div class="thumb-mock-ui">
+            <strong>${p.title}</strong>
+            <span>${p.tag}</span>
+          </div>
+          <div class="thumb-bar"></div>
+        `;
+
+        wrap.appendChild(card);
+        wheel.appendChild(wrap);
+        return { wrap, card };
+      });
+
+      const STEP_DEG = 28; // Angular spacing between larger cards on the concave drum
+      const maxAngle = (PROJECTS.length - 1) * STEP_DEG;
+
+      // Critically-smooth interpolation state (zero bounce / overshoot)
+      const smooth = {
+        angle: 0,
+        target: 0,
+        ease: 0.12
+      };
+
+      function getDrumRadius() {
+        return Math.round(Math.max(580, Math.min(840, window.innerHeight * 0.8)));
+      }
+
+      function renderDrum() {
+        const R = getDrumRadius();
+        // Pull the drum center forward (+R) so the center card (angle=0) sits at z=0
+        wheel.style.transform = `translateZ(${R}px)`;
+
+        let bestIdx = 0;
+        let minAbs = Infinity;
+
+        for (let i = 0; i < items.length; i++) {
+          const { wrap, card } = items[i];
+          const deg = i * STEP_DEG - smooth.angle;
+          const absDeg = Math.abs(deg);
+
+          if (absDeg < minAbs) {
+            minAbs = absDeg;
+            bestIdx = i;
+          }
+
+          if (absDeg > 78) {
+            wrap.style.visibility = 'hidden';
+            continue;
+          }
+          wrap.style.visibility = 'visible';
+
+          // Concave curve:
+          // - Upper cards (deg < 0) tilt rotateX(deg) so top edge is closer/wider, bottom edge narrower
+          // - Lower cards (deg > 0) tilt rotateX(deg) so bottom edge is closer/wider, top edge narrower
+          wrap.style.transform = `rotateX(${deg.toFixed(2)}deg) translateZ(${-R}px) translate(-50%, -50%)`;
+
+          // Depth-of-field blur & dimming away from center
+          const norm = Math.min(1, absDeg / 56);
+          const blurPx = absDeg > 10 ? Math.min(4.5, (norm - 0.15) * 5.2) : 0;
+          const opacity = Math.max(0.28, 1 - norm * 0.65);
+
+          card.style.filter = blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+          card.style.opacity = opacity.toFixed(3);
+          card.classList.toggle('is-center', absDeg < STEP_DEG * 0.48);
+        }
+
+        const current = PROJECTS[bestIdx];
+        activeIndexEl.textContent = `${String(bestIdx + 1).padStart(2, '0')} / ${String(PROJECTS.length).padStart(2, '0')}`;
+        activeTitleEl.textContent = current.title;
+        activeTagEl.textContent = current.tag;
+      }
+
+      // ScrollTrigger feeds the target angle
+      ScrollTrigger.create({
+        trigger: '#scrollSpacer',
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
+          smooth.target = self.progress * maxAngle;
+        }
+      });
+
+      // Smooth 60fps GSAP ticker interpolation with no bounce
+      gsap.ticker.add((_, deltaTime) => {
+        const dt = Math.min(deltaTime, 40) / 16.6667;
+        const factor = 1 - Math.pow(1 - smooth.ease, dt);
+        smooth.angle += (smooth.target - smooth.angle) * factor;
+
+        if (Math.abs(smooth.target - smooth.angle) < 0.005) {
+          smooth.angle = smooth.target;
+        }
+
+        renderDrum();
+      });
+
+      window.addEventListener('resize', renderDrum);
+      renderDrum();
+
+      // Drag-to-rotate synced with scroll position + click/focus-to-center
+      const viewport = document.querySelector('.strip-viewport');
+      let isDragging = false;
+      let moved = false;
+      let startY = 0;
+      let startScrollY = 0;
+      let focusTween = null;
+
+      function focusCard(index) {
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const targetScroll = (index / (PROJECTS.length - 1)) * maxScroll;
+        const proxy = { y: window.scrollY };
+
+        if (focusTween) focusTween.kill();
+        focusTween = gsap.to(proxy, {
+          y: targetScroll,
+          duration: 0.75,
+          ease: 'power3.out',
+          onUpdate: () => window.scrollTo({ top: proxy.y, behavior: 'instant' })
+        });
+      }
+
+      viewport.addEventListener('pointerdown', (e) => {
+        if (focusTween) focusTween.kill();
+        isDragging = true;
+        moved = false;
+        viewport.classList.add('is-dragging');
+        viewport.setPointerCapture(e.pointerId);
+        startY = e.clientY;
+        startScrollY = window.scrollY;
+      });
+
+      viewport.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dy = e.clientY - startY;
+        if (Math.abs(dy) > 5) moved = true;
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const nextScroll = Math.max(0, Math.min(maxScroll, startScrollY - dy * 2.2));
+        window.scrollTo({ top: nextScroll, behavior: 'instant' });
+      });
+
+      function endDrag(e) {
+        if (!isDragging) return;
+        isDragging = false;
+        viewport.classList.remove('is-dragging');
+        if (e.pointerId !== undefined && viewport.hasPointerCapture(e.pointerId)) {
+          viewport.releasePointerCapture(e.pointerId);
+        }
+
+        if (!moved) {
+          const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.thumb-card');
+          if (hit && hit.dataset.index !== undefined) {
+            focusCard(Number(hit.dataset.index));
+          }
+        }
+      }
+
+      viewport.addEventListener('pointerup', endDrag);
+      viewport.addEventListener('pointercancel', endDrag);
+
+      // Also center card on keyboard focus
+      items.forEach(({ card }, i) => {
+        card.addEventListener('focus', () => focusCard(i));
+      });
+    })();
+  </script>
+</body>
+</html>

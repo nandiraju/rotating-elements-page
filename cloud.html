@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aeline Hero</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --sky-top: #1563d6;
+      --sky-mid: #2b87ea;
+      --sky-bot: #5db3f4;
+      --lime: #d9ff57;
+      --ink: #0d1117;
+      --display: 'Inter Tight', 'Inter', system-ui, sans-serif;
+      --sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sky-top);
+      color: #ffffff;
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* =========================================================
+       Hero shell (rounded card, like the reference)
+       ========================================================= */
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(120% 70% at 50% -10%, rgba(255, 255, 255, 0.14), transparent 60%),
+        linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-bot) 100%);
+    }
+
+    /* =========================================================
+       Clouds: WebGL fbm shader (soft, lit from above, slowly morphing)
+       ========================================================= */
+    .sky-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      display: block;
+    }
+    .hero.no-webgl::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 45%;
+      z-index: 1;
+      background: linear-gradient(180deg, transparent, rgba(255,255,255,0.85));
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       Navbar
+       ========================================================= */
+    .navbar {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      padding: 18px 22px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: #fff;
+      text-decoration: none;
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 34px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .nav-links a {
+      color: rgba(255, 255, 255, 0.9);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.2s;
+    }
+
+    .nav-links a:hover { opacity: 0.7; }
+
+    .nav-cta {
+      justify-self: end;
+      appearance: none;
+      border: 0;
+      background: var(--lime);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 10px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .nav-cta:hover { transform: translateY(-1px); }
+
+    /* =========================================================
+       Hero copy
+       ========================================================= */
+    .hero-copy {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      max-width: 760px;
+      margin: clamp(28px, 5vh, 64px) auto 0;
+      padding: 0 20px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(36px, 5vw, 70px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.045em;
+      color: #fff;
+    }
+
+    .hero-title .soft { color: rgba(222, 238, 255, 0.82); }
+
+    .hero-sub {
+      margin: 18px auto 0;
+      max-width: 440px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .hero-actions {
+      margin-top: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-demo,
+    .btn-start {
+      appearance: none;
+      border: 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s;
+    }
+
+    .btn-demo {
+      background: rgba(10, 64, 140, 0.72);
+      color: #fff;
+      padding: 14px 22px;
+    }
+
+    .btn-demo:hover { background: rgba(10, 64, 140, 0.9); }
+
+    .btn-start {
+      background: var(--lime);
+      color: var(--ink);
+      padding: 4px 4px 4px 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-start:hover,
+    .btn-demo:hover { transform: translateY(-1px); }
+
+    .btn-start-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+    }
+
+    /* =========================================================
+       Concave 3D card ring (viewer stands inside the cylinder)
+       ========================================================= */
+    .arc-section {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin-top: clamp(8px, 2vh, 24px);
+    }
+
+    .arc-stage {
+      position: relative;
+      width: 100%;
+      height: 340px; /* JS sets height + negative margins so card shadows fade before the mask edge */
+      cursor: grab;
+      touch-action: pan-y; /* narrow: horizontal drags rotate the ring, vertical still scrolls page */
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+    }
+
+    .arc-stage.is-dragging { cursor: grabbing; }
+
+    /* flat wrapper rules: perspective box + preserve-3d container never take hits */
+    .arc-belt {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      pointer-events: none;
+    }
+
+    .arc-wrap {
+      position: absolute;
+      left: 0;
+      top: 0;
+      /* pivot exactly on the ring point; default 50% 50% skews cards
+         sideways by W/2*(1-cos a) and breaks left/right symmetry */
+      transform-origin: 0 0;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    /* Faces: NO overflow/filter/backdrop-filter (3D hit-test + WebKit rules) */
+    .sq-card {
+      position: relative;
+      width: var(--card-w, 160px);
+      height: var(--card-h, 160px);
+      border-radius: 14px;
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.6) inset,
+        0 18px 40px -18px rgba(6, 40, 96, 0.55);
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      font-size: 10px;
+      line-height: 1.3;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .sq-card--dark { background: #0b0d12; color: #fff; }
+
+    .sq-card--glass {
+      background: linear-gradient(160deg, rgba(150, 210, 255, 0.62), rgba(40, 130, 235, 0.62));
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow:
+        inset 0 1px 18px rgba(255, 255, 255, 0.28),
+        0 18px 40px -18px rgba(6, 40, 96, 0.5);
+      color: #fff;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .sq-card--photo { padding: 0; background: #f59e0b; }
+
+    .sq-card--leaf {
+      padding: 0;
+      background: linear-gradient(170deg, #b9f27c 0%, #4fbf4a 55%, #1f7a3a 100%);
+    }
+
+    .sq-card--blue { background: #1d4ed8; color: #fff; }
+
+    .t-title { font-family: var(--display); font-size: 12px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+    .t-mute { color: #7b8494; font-size: 9px; }
+    .t-big { font-family: var(--display); font-size: 26px; font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+
+    .bars { margin-top: auto; display: flex; align-items: flex-end; gap: 4px; height: 92px; }
+    .bars i { flex: 1; border-radius: 3px; background: #e7edf5; display: block; }
+    .bars i.on { background: linear-gradient(180deg, #2dd4bf, #0ea5e9); }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 6px;
+      border-radius: 7px;
+      background: #f5f7fa;
+      font-size: 9px;
+      font-weight: 500;
+    }
+    .row .dot { width: 14px; height: 14px; border-radius: 50%; background: #0b0d12; flex: none; }
+    .row .amt { margin-left: auto; background: #fff; border-radius: 5px; padding: 2px 5px; font-weight: 600; }
+
+    .photo-art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
+
+    .photo-stats {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      gap: 6px;
+    }
+    .photo-stats > div {
+      flex: 1;
+      background: #fff;
+      border-radius: 8px;
+      padding: 6px 7px;
+      font-size: 8px;
+      color: #6b7280;
+    }
+    .photo-stats strong { display: block; color: var(--ink); font-size: 13px; font-weight: 600; margin-top: 2px; letter-spacing: -0.02em; }
+
+    .chart-svg { width: 100%; margin-top: auto; display: block; }
+
+    .expert {
+      font-family: var(--display);
+      font-size: 15px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+    .expert .g { color: #8a909c; }
+    .lime-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2.5px solid var(--lime);
+      vertical-align: 0;
+    }
+
+    .plus {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #fff;
+      color: #1d6fe0;
+      display: grid;
+      place-items: center;
+      margin-bottom: 10px;
+      box-shadow: 0 6px 16px -6px rgba(0, 40, 120, 0.5);
+    }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip { font-size: 8px; font-weight: 500; padding: 3px 6px; border-radius: 5px; border: 1px solid #e5e7eb; color: #374151; background: #fff; }
+    .chip.on { background: #0b0d12; color: #fff; border-color: #0b0d12; }
+
+    .phone-list { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
+    .phone-list span { display: block; height: 14px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); }
+    .phone-list span.on { background: var(--lime); width: 70%; }
+
+    .avatars { display: flex; margin-top: auto; }
+    .avatars i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; margin-left: -6px; display: block; }
+    .avatars i:first-child { margin-left: 0; }
+
+
+    @media (max-width: 760px) {
+      .navbar { grid-template-columns: 1fr auto; }
+      .nav-links { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cloud-track { will-change: auto; }
+    }
+  </style>
+</head>
+<body>
+  <section class="hero" id="hero">
+    <canvas class="sky-canvas" id="sky" aria-hidden="true"></canvas>
+
+    <header class="navbar">
+      <a href="#" class="brand" onclick="event.preventDefault()">
+        <svg width="26" height="18" viewBox="0 0 26 18" fill="currentColor" aria-hidden="true">
+          <path d="M7.2 0h4.4l7.2 18h-4.6L9.4 5.4 4.6 18H0L7.2 0Z" />
+          <path d="M17.6 6.2 21.4 6l4.6 12h-4.4l-4-11.8Z" />
+        </svg>
+        <span>Aeline</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#" onclick="event.preventDefault()">Home</a>
+        <a href="#" onclick="event.preventDefault()">Services</a>
+        <a href="#" onclick="event.preventDefault()">About Us</a>
+        <a href="#" onclick="event.preventDefault()">More Links
+          <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" /></svg>
+        </a>
+      </nav>
+      <button class="nav-cta" type="button">Buy Template</button>
+    </header>
+
+    <div class="hero-copy">
+      <h1 class="hero-title">Building the future with<br /><span class="soft">AI and strategy</span></h1>
+      <p class="hero-sub">We help organizations unlock growth and efficiency through data-driven consulting and intelligent automation.</p>
+      <div class="hero-actions">
+        <button class="btn-demo" type="button">View Demo</button>
+        <button class="btn-start" type="button">
+          <span>Get Started</span>
+          <span class="btn-start-icon">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9 9 3M4 3h5v5" /></svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="arc-section">
+      <div class="arc-stage" id="arcStage" role="region" aria-label="Rotating 3D showcase cards">
+        <div class="arc-belt" id="arcBelt">
+
+          <!-- 1: tall bar chart -->
+          <div class="arc-wrap"><div class="sq-card">
+            <div class="t-title">Intelligence in<br />Every Decision</div>
+            <div class="bars">
+              <i style="height:30%"></i><i style="height:42%"></i><i style="height:36%"></i>
+              <i style="height:58%"></i><i class="on" style="height:74%"></i><i class="on" style="height:92%"></i>
+            </div>
+          </div></div>
+
+          <!-- 2: revenue list -->
+          <div class="arc-wrap"><div class="sq-card">
+            <div class="t-mute">Monthly revenue</div>
+            <div class="t-big" style="font-size:20px;margin:3px 0 8px">$4,900 <span style="color:#c4c9d2;font-size:13px">$6,400</span></div>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <div class="row"><span class="dot"></span>Strategy<span class="amt">$900</span></div>
+              <div class="row"><span class="dot" style="background:#0ea5e9"></span>Automation<span class="amt">$1,450</span></div>
+              <div class="row"><span class="dot" style="background:#84cc16"></span>Data<span class="amt">$2,550</span></div>
+            </div>
+          </div></div>
+
+          <!-- 3: portrait illustration + stats -->
+          <div class="arc-wrap"><div class="sq-card sq-card--photo">
+            <svg class="photo-art" viewBox="0 0 150 156" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#fbbf24" /><stop offset="1" stop-color="#ea580c" />
+                </linearGradient>
+              </defs>
+              <rect width="150" height="156" rx="14" fill="url(#pbg)" />
+              <path d="M18 156c4-34 26-50 57-50s53 16 57 50Z" fill="#16a34a" />
+              <path d="M62 92h26v18c-4 6-22 6-26 0Z" fill="#8b5a3c" />
+              <g fill="#1f1308">
+                <circle cx="60" cy="52" r="15" /><circle cx="75" cy="44" r="17" /><circle cx="91" cy="52" r="15" />
+                <circle cx="55" cy="68" r="12" /><circle cx="96" cy="68" r="12" />
+              </g>
+              <ellipse cx="75" cy="70" rx="18" ry="22" fill="#9a6544" />
+              <path d="M66 80c5 5 13 5 18 0" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none" />
+            </svg>
+            <div class="photo-stats">
+              <div>Revenue<strong>$2,670</strong></div>
+              <div>Expense<strong>$1,200</strong></div>
+            </div>
+          </div></div>
+
+          <!-- 4: wide area chart -->
+          <div class="arc-wrap"><div class="sq-card">
+            <div class="t-title">Intelligence in<br />Every Decision</div>
+            <svg class="chart-svg" viewBox="0 0 160 82" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#38bdf8" stop-opacity=".55" /><stop offset="1" stop-color="#38bdf8" stop-opacity=".05" />
+                </linearGradient>
+              </defs>
+              <g stroke="#eef2f7"><path d="M0 18h160M0 38h160M0 58h160" /></g>
+              <path d="M0 64 18 58 34 62 52 46 70 50 88 30 104 38 122 20 140 26 160 10V72H0Z" fill="url(#ag)" />
+              <path d="M0 64 18 58 34 62 52 46 70 50 88 30 104 38 122 20 140 26 160 10" stroke="#0ea5e9" stroke-width="1.6" />
+              <g fill="#a3aab6" font-size="6" font-family="Inter, sans-serif"><text x="0" y="81">Jan</text><text x="40" y="81">Mar</text><text x="80" y="81">May</text><text x="120" y="81">Jul</text></g>
+            </svg>
+          </div></div>
+
+          <!-- 5: dark expertise -->
+          <div class="arc-wrap"><div class="sq-card sq-card--dark">
+            <div class="expert">Expertise <span class="lime-dot"></span> <span class="g">that</span> <span class="g">Combines</span> Strategy, Data, <span class="g">and</span> Artificial Intelligence</div>
+          </div></div>
+
+          <!-- 6: glass upload -->
+          <div class="arc-wrap"><div class="sq-card sq-card--glass">
+            <div class="plus"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg></div>
+            <div class="t-title" style="font-size:15px">Data training</div>
+            <div style="font-size:9px;opacity:.8;margin-top:3px">Upload your context</div>
+          </div></div>
+
+          <!-- 7: settings / 520k+ -->
+          <div class="arc-wrap"><div class="sq-card">
+            <div class="chips">
+              <span class="chip">Initial</span><span class="chip on">Strategy</span>
+              <span class="chip">Dynamic</span><span class="chip">Growth</span><span class="chip">Scale</span>
+            </div>
+            <div style="margin-top:auto">
+              <div class="t-mute">Data Points</div>
+              <div class="t-big" style="margin-top:3px">520k+</div>
+            </div>
+          </div></div>
+
+          <!-- 8: dark phone 49% -->
+          <div class="arc-wrap"><div class="sq-card sq-card--dark">
+            <div style="font-size:8px;opacity:.55">Efficiency</div>
+            <div class="t-big" style="color:var(--lime);margin-top:4px">49%</div>
+            <div class="phone-list"><span class="on"></span><span></span><span></span><span></span></div>
+          </div></div>
+
+          <!-- 9: leaf -->
+          <div class="arc-wrap"><div class="sq-card sq-card--leaf">
+            <svg class="photo-art" viewBox="0 0 122 172" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g fill="#14532d" opacity=".55">
+                <path d="M60 172C58 120 40 90 8 70c30 2 52 26 56 64Z" />
+                <path d="M62 172c2-56 22-96 54-118-6 40-28 74-48 96Z" />
+              </g>
+              <g fill="#d9f99d" opacity=".55">
+                <path d="M58 150C50 110 34 92 14 84c24 0 40 18 46 52Z" />
+                <path d="M64 140c6-40 22-66 44-80-8 30-22 56-38 70Z" />
+              </g>
+            </svg>
+            <div style="position:absolute;left:10px;top:10px;color:#fff;font-family:var(--display);font-size:12px;font-weight:500">Sustainable<br />growth</div>
+          </div></div>
+
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <script>
+    (function () {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const hero = document.getElementById('hero');
+
+      /* =========================================================
+         CLOUDS — WebGL fragment shader
+         Three depth layers of domain-warped fbm noise. Density thresholds
+         rise with height, so clouds pile up into a solid bank at the bottom
+         and thin into scattered puffs / wisps higher up (like the reference).
+         Lit from above: comparing density with a sample slightly higher gives
+         bright billowy tops and soft blue-grey bases. The warp field evolves
+         over time, so clouds slowly billow and reshape as they drift.
+         ========================================================= */
+      const canvas = document.getElementById('sky');
+      const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+
+      const VERT = `
+        attribute vec2 aPos;
+        void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+      `;
+
+      const FRAG = `
+        precision highp float;
+        uniform vec2 uRes;
+        uniform float uTime;
+        uniform vec2 uPar;
+
+        float hash(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        const mat2 M = mat2(1.6, 1.2, -1.2, 1.6);
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 6; i++) {
+            v += a * noise(p);
+            p = M * p;
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        // returns premultiplied rgba
+        vec4 cloudLayer(vec2 uv, float aspect, float scale, float speed, float yBot, float yTop,
+                        float seed, vec3 baseCol, float t, float soft) {
+          vec2 p = vec2(uv.x * aspect, uv.y) * scale + vec2(seed * 17.31 + t * speed, seed * 5.7);
+          vec2 q = vec2(
+            fbm(p + vec2(0.0, t * 0.020)),
+            fbm(p + vec2(5.2, 1.3) - vec2(t * 0.016, 0.0))
+          );
+          vec2 pw = p + 1.25 * q;
+          float n   = fbm(pw);
+          float nUp = fbm(pw + vec2(0.0, 0.07 * scale));
+
+          float h = clamp((uv.y - yBot) / (yTop - yBot), 0.0, 1.0);
+          float cover = mix(0.30, 0.82, h);
+          float d   = smoothstep(cover, cover + soft, n);
+          float dUp = smoothstep(cover, cover + soft, nUp);
+
+          // lighting: tops bright, bases shaded, thick cores slightly cooler
+          float lit = clamp(0.70 + (d - dUp) * 2.4 - (n - cover) * 0.25, 0.0, 1.0);
+          vec3 col = mix(baseCol, vec3(1.0), lit);
+          // sun-side silver lining near the edges
+          col += vec3(0.04) * smoothstep(0.0, 0.4, d) * (1.0 - d);
+          col = min(col, vec3(1.0));          // keep premultiplied output valid (rgb <= a)
+          return vec4(col * d, d);
+        }
+
+        vec4 over(vec4 top, vec4 bot) { return top + bot * (1.0 - top.a); }
+
+        void main() {
+          vec2 uv = gl_FragCoord.xy / uRes;      // y = 0 at bottom
+          float aspect = uRes.x / uRes.y;
+          float t = uTime;
+
+          vec4 acc = vec4(0.0);
+          // far: small, high, faint, slow
+          vec4 far  = cloudLayer(uv + uPar * 0.003, aspect, 3.6, 0.010, 0.30, 0.78, 1.0, vec3(0.74, 0.83, 0.94), t, 0.20);
+          acc = over(far * 0.55, acc);
+          // mid: main bank behind the cards
+          vec4 mid  = cloudLayer(uv + uPar * 0.007, aspect, 2.3, 0.016, 0.10, 0.60, 2.0, vec3(0.76, 0.85, 0.95), t, 0.16);
+          acc = over(mid * 0.9, acc);
+          // near: big soft masses at the bottom
+          vec4 near = cloudLayer(uv + uPar * 0.012, aspect, 1.5, 0.024, -0.10, 0.42, 3.0, vec3(0.80, 0.87, 0.96), t, 0.14);
+          acc = over(near, acc);
+
+          gl_FragColor = vec4(min(acc.rgb, vec3(acc.a)), acc.a);
+        }
+      `;
+
+      let sky = null;
+      function initSky() {
+        if (!gl) return null;
+        const sh = (type, src) => {
+          const o = gl.createShader(type);
+          gl.shaderSource(o, src);
+          gl.compileShader(o);
+          if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(o)); return null; }
+          return o;
+        };
+        const vs = sh(gl.VERTEX_SHADER, VERT);
+        const fs = sh(gl.FRAGMENT_SHADER, FRAG);
+        if (!vs || !fs) return null;
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        return {
+          uRes: gl.getUniformLocation(prog, 'uRes'),
+          uTime: gl.getUniformLocation(prog, 'uTime'),
+          uPar: gl.getUniformLocation(prog, 'uPar')
+        };
+      }
+      sky = initSky();
+      if (!sky) hero.classList.add('no-webgl');
+
+      // Render below native resolution: clouds are soft, this keeps it cheap.
+      const RENDER_SCALE = 0.75;
+      function sizeSky() {
+        if (!sky) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(hero.clientWidth * dpr * RENDER_SCALE));
+        const h = Math.max(1, Math.round(hero.clientHeight * dpr * RENDER_SCALE));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        gl.uniform2f(sky.uRes, w, h);
+      }
+      sizeSky();
+
+      const par = { x: 0, y: 0 };
+      const parTo = { x: 0, y: 0 };
+      if (!reduceMotion) {
+        window.addEventListener('pointermove', (e) => {
+          parTo.x = (e.clientX / window.innerWidth - 0.5) * 2;
+          parTo.y = (e.clientY / window.innerHeight - 0.5) * 2;
+        });
+      }
+
+      let skyVisible = true;
+      new IntersectionObserver(([en]) => { skyVisible = en.isIntersecting; }).observe(hero);
+      const skyStart = performance.now();
+      function drawSky() {
+        if (!sky || !skyVisible) return;
+        par.x += (parTo.x - par.x) * 0.03;
+        par.y += (parTo.y - par.y) * 0.03;
+        const t = (performance.now() - skyStart) / 1000 * (reduceMotion ? 0.15 : 1) + 40;
+        gl.uniform1f(sky.uTime, t);
+        gl.uniform2f(sky.uPar, -par.x, par.y);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      /* =========================================================
+         CONVEX 3D CARD RING (viewer outside the cylinder)
+         Front card faces you; cards toward the sides turn away, shrink and
+         collapse to slivers at exactly +/-R from centre, so the arc always has
+         identical left/right margins regardless of rotation phase.
+         ========================================================= */
+      const stage = document.getElementById('arcStage');
+      const belt = document.getElementById('arcBelt');
+
+      // 9 designs x2 = 18 cards, 20deg apart. Duplicates sit 180deg apart,
+      // so the same design is never visible twice.
+      const originals = Array.from(belt.children);
+      originals.forEach((n) => belt.appendChild(n.cloneNode(true)));
+      const wraps = Array.from(belt.querySelectorAll('.arc-wrap'));
+      const cards = wraps.map((w) => w.querySelector('.sq-card'));
+      const total = wraps.length;
+      const STEP = 360 / total;
+
+      // Design units. Measured from the reference: card x = A*sin(theta),
+      // A = 0.40 x hero width, centre card ~0.115 x hero width.
+      const RADIUS = 560;
+      const DESIGN_W = RADIUS / 0.43;     // ring radius = 43% of hero width
+      const PERSPECTIVE = RADIUS * 9;     // edges shrink ~9%, like the reference
+      const ORIGIN_DROP = 380;            // camera slightly below -> receding side cards sit a touch lower
+      const STAGE_H = 290;
+      const BLEED = 90;
+      const VISIBLE = 88;
+      const FADE_FROM = 62;
+
+      let s = 1;
+      function layoutStage() {
+        const w = stage.clientWidth || DESIGN_W;
+        s = Math.max(0.6, w / DESIGN_W);
+        const band = STAGE_H * s;
+        const bleed = BLEED * s;
+        stage.style.height = `${Math.round(band + bleed * 2)}px`;
+        stage.style.margin = `${Math.round(-bleed)}px 0`;
+        stage.style.perspective = `${Math.round(PERSPECTIVE * s)}px`;
+        const beltY = bleed + band * 0.46;
+        belt.style.top = `${Math.round(beltY)}px`;
+        stage.style.perspectiveOrigin = `50% ${Math.round(beltY + ORIGIN_DROP * s)}px`;
+        belt.style.transform = `scale3d(${s}, ${s}, ${s})`;
+      }
+      layoutStage();
+
+      window.addEventListener('resize', () => {
+        layoutStage();
+        sizeSky();
+      });
+
+      const BASE_SPEED = reduceMotion ? -0.008 : -0.04;
+      const state = { rotation: STEP / 2, speed: BASE_SPEED, targetSpeed: BASE_SPEED, dragging: false };
+
+      const norm = (d) => { d = ((d % 360) + 360) % 360; return d > 180 ? d - 360 : d; };
+
+      function renderRing() {
+        for (let i = 0; i < total; i++) {
+          const a = norm(i * STEP + state.rotation);
+          const abs = Math.abs(a);
+          const wrap = wraps[i];
+          if (abs > VISIBLE) {
+            if (wrap.style.visibility !== 'hidden') wrap.style.visibility = 'hidden';
+            continue;
+          }
+          if (wrap.style.visibility !== 'visible') wrap.style.visibility = 'visible';
+          wrap.style.transform =
+            `translateZ(${-RADIUS}px) rotateY(${a.toFixed(3)}deg) translateZ(${RADIUS}px) translate(-50%, -50%)`;
+          const fade = abs > FADE_FROM ? Math.max(0, 1 - (abs - FADE_FROM) / (VISIBLE - FADE_FROM)) : 1;
+          cards[i].style.opacity = fade.toFixed(3);
+        }
+      }
+
+      gsap.ticker.add((_, dtMs) => {
+        const dt = Math.min(dtMs, 50) / 16.6667;
+        if (!state.dragging) {
+          state.speed += (state.targetSpeed - state.speed) * 0.05 * dt;
+          state.rotation += state.speed * dt;
+        }
+        renderRing();
+        drawSky();
+      });
+
+      stage.addEventListener('mouseenter', () => { state.targetSpeed = BASE_SPEED * 0.25; });
+      stage.addEventListener('mouseleave', () => { state.targetSpeed = BASE_SPEED; });
+
+      // Drag with inertia (1px at the front card ~= 1px of card travel)
+      let startX = 0, startRot = 0, lastX = 0, lastT = 0, vel = 0, inertia = null;
+      const degPerPx = () => (180 / Math.PI) / (RADIUS * s);
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (inertia) inertia.kill();
+        state.dragging = true;
+        stage.classList.add('is-dragging');
+        stage.setPointerCapture(e.pointerId);
+        startX = lastX = e.clientX;
+        lastT = performance.now();
+        startRot = state.rotation;
+        vel = 0;
+      });
+
+      stage.addEventListener('pointermove', (e) => {
+        if (!state.dragging) return;
+        const now = performance.now();
+        const dtp = Math.max(1, now - lastT);
+        vel = vel * 0.6 + ((e.clientX - lastX) * degPerPx() / dtp) * 0.4;
+        lastX = e.clientX;
+        lastT = now;
+        state.rotation = startRot + (e.clientX - startX) * degPerPx();
+      });
+
+      function endDrag(e) {
+        if (!state.dragging) return;
+        stage.classList.remove('is-dragging');
+        if (e.pointerId !== undefined && stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+        const throwDeg = gsap.utils.clamp(-60, 60, vel * 420);
+        if (Math.abs(throwDeg) > 0.5) {
+          inertia = gsap.to(state, {
+            rotation: state.rotation + throwDeg,
+            duration: 1.3,
+            ease: 'power3.out',
+            onComplete: () => { state.dragging = false; },
+            onInterrupt: () => { state.dragging = false; }
+          });
+        } else {
+          state.dragging = false;
+        }
+      }
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+
+      // Horizontal trackpad swipes rotate the ring; vertical wheel still scrolls the page
+      stage.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        e.preventDefault();
+        state.rotation -= e.deltaX * degPerPx() * 0.6;
+      }, { passive: false });
+
+      renderRing();
+      drawSky();
+
+      if (!reduceMotion) {
+        gsap.from('.hero-copy > *', { y: 18, opacity: 0, duration: 0.9, stagger: 0.08, ease: 'power3.out' });
+        gsap.from(stage, { opacity: 0, y: 30, duration: 1.4, delay: 0.25, ease: 'power3.out' });
+        gsap.from(canvas, { opacity: 0, duration: 1.6, ease: 'power1.out' });
+      }
+    })();
+  </script>
+</body>
+</html>
