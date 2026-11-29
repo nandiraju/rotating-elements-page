@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en-GB" dir="ltr">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Srikanandiraju — Vertical Wheel Timeline</title>
+  <meta name="description" content="Interactive draggable vertical wheel timeline powered by GSAP." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/Draggable.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #0b0e14;
+      --bg-depth:
+        radial-gradient(ellipse 65% 60% at 62% 35%, rgba(52, 137, 254, 0.18) 0%, transparent 70%),
+        radial-gradient(circle at 22% 75%, rgba(0, 165, 181, 0.14) 0%, transparent 55%),
+        radial-gradient(circle at 84% 72%, rgba(129, 255, 137, 0.09) 0%, transparent 55%),
+        linear-gradient(180deg, #090c11 0%, #0f141d 62%, #141a24 100%);
+      --surface: rgba(24, 28, 38, 0.85);
+      --header-bg: rgba(11, 14, 20, 0.72);
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(248, 250, 252, 0.12);
+      --dot-line: #475569;
+      --card-band: #ffffff;
+      --toggle-bg: rgba(24, 28, 38, 0.85);
+      --toggle-border: rgba(255, 255, 255, 0.16);
+      --toggle-track: #27272a;
+      --toggle-thumb: #ffffff;
+      --wheel-tire: #1f242e;
+      --wheel-hub-ring: #11151d;
+      --wheel-spoke-a: rgba(203, 213, 225, 0.78);
+      --wheel-spoke-b: rgba(51, 65, 85, 0.68);
+      --wheel-dish-a: #64748b;
+      --wheel-dish-b: #334155;
+      --wheel-edge: rgba(255, 255, 255, 0.24);
+      --wheel-shadow: 0 3px 8px rgba(0, 0, 0, 0.65);
+      --active-accent: #5e6881;
+      color-scheme: dark;
+    }
+
+    body:has(#theme-toggle:checked) {
+      --bg-base: #f4f6f9;
+      --bg-depth:
+        radial-gradient(ellipse 65% 60% at 62% 35%, rgba(87, 213, 254, 0.16) 0%, transparent 70%),
+        radial-gradient(circle at 22% 75%, rgba(0, 165, 181, 0.09) 0%, transparent 55%),
+        radial-gradient(circle at 84% 72%, rgba(118, 123, 176, 0.11) 0%, transparent 55%),
+        linear-gradient(180deg, #f9fafb 0%, #eef2f6 62%, #e3e8ef 100%);
+      --surface: rgba(255, 255, 255, 0.85);
+      --header-bg: rgba(249, 250, 251, 0.72);
+      --ink: #18181b;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.09);
+      --dot-line: #94a3b8;
+      --card-band: #ffffff;
+      --toggle-bg: rgba(255, 255, 255, 0.85);
+      --toggle-border: rgba(0, 0, 0, 0.12);
+      --toggle-track: #e4e4e7;
+      --toggle-thumb: #ffffff;
+      --wheel-tire: #2b2f36;
+      --wheel-hub-ring: #2b2f36;
+      --wheel-spoke-a: rgba(255, 255, 255, 0.9);
+      --wheel-spoke-b: rgba(130, 136, 146, 0.52);
+      --wheel-dish-a: #e8eaee;
+      --wheel-dish-b: #9ca3af;
+      --wheel-edge: rgba(0, 0, 0, 0.14);
+      --wheel-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+      color-scheme: light;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-base);
+      background-image: var(--bg-depth);
+      color: var(--ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .toggle-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Top Minimal Header */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .top-bar__left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .top-bar__back {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .top-bar__back:hover {
+      color: var(--ink);
+    }
+
+    .top-bar__title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .top-bar__controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      border-color: var(--muted);
+    }
+
+    .drag-hint {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 6px;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px 5px 10px;
+      border-radius: 9999px;
+      background: var(--toggle-bg);
+      border: 1px solid var(--toggle-border);
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .theme-toggle__icon {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+
+    .theme-toggle__icon--sun {
+      display: block;
+    }
+
+    .theme-toggle__icon--moon {
+      display: none;
+    }
+
+    body:has(#theme-toggle:checked) .theme-toggle__icon--sun {
+      display: none;
+    }
+
+    body:has(#theme-toggle:checked) .theme-toggle__icon--moon {
+      display: block;
+    }
+
+    .theme-toggle__track {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      border-radius: 9999px;
+      background: var(--toggle-track);
+    }
+
+    .theme-toggle__thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--toggle-thumb);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transform: translateX(14px);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    body:has(#theme-toggle:checked) .theme-toggle__thumb {
+      transform: translateX(0);
+    }
+
+    .side-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px 5px 10px;
+      border-radius: 9999px;
+      background: var(--toggle-bg);
+      border: 1px solid var(--toggle-border);
+      color: var(--ink);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .side-toggle__thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--toggle-thumb);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transform: translateX(0);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    body:has(#side-toggle:checked) .side-toggle__thumb {
+      transform: translateX(14px);
+    }
+
+    /* Main Stage — Active Milestone Detail (Centered across full viewport, never shifts) */
+    .stage-info {
+      position: fixed;
+      top: 67px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      pointer-events: none;
+    }
+
+    .stage-info__kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .stage-info__year {
+      font-size: clamp(3rem, 6vw, 4.75rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin-bottom: 16px;
+      transition: color 0.25s ease;
+    }
+
+    .stage-info__desc {
+      max-width: 460px;
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+
+    /* =========================================================
+       LEFT-DOCKED VERTICAL DRAGGABLE TIMELINE
+       ========================================================= */
+    .timeline-dock {
+      position: fixed;
+      top: 67px;
+      left: 0;
+      bottom: 0;
+      width: 240px;
+      display: flex;
+      align-items: stretch;
+      padding-left: 5px;
+      background: transparent;
+      z-index: 15;
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .timeline-dock.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-28px);
+    }
+
+    body:has(#side-toggle:checked) .timeline-dock.is-hidden {
+      transform: translateX(28px);
+    }
+
+    /* Pin toggle, floating at the top of the dock above the cards' column */
+    .dock-pin {
+      position: absolute;
+      top: 14px;
+      left: 54px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px 0 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    body:has(#side-toggle:checked) .dock-pin {
+      left: auto;
+      right: 54px;
+    }
+
+    .dock-pin svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+      transform: rotate(45deg);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .dock-pin:hover {
+      color: var(--ink);
+      border-color: var(--muted);
+    }
+
+    .dock-pin:focus-visible {
+      outline: 2px solid var(--active-accent);
+      outline-offset: 2px;
+    }
+
+    .dock-pin[aria-pressed="true"] {
+      color: var(--ink);
+      border-color: var(--active-accent);
+    }
+
+    .dock-pin[aria-pressed="true"] svg {
+      transform: rotate(0deg);
+      fill: var(--active-accent);
+      stroke: var(--active-accent);
+    }
+
+    .dock-pin__label--pinned { display: none; }
+    .dock-pin[aria-pressed="true"] .dock-pin__label--pinned { display: inline; }
+    .dock-pin[aria-pressed="true"] .dock-pin__label--unpinned { display: none; }
+
+    @media (max-width: 720px) {
+      .dock-pin { left: 50px; }
+      body:has(#side-toggle:checked) .dock-pin { left: auto; right: 50px; }
+    }
+
+    .timeline-viewport {
+      position: relative;
+      width: 235px;
+      height: 100%;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-x;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    }
+
+    .timeline-viewport:active {
+      cursor: grabbing;
+    }
+
+    /* Continuous vertical dotted baseline; milestone dots sit directly on it */
+    .timeline-baseline {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 11px;
+      width: 3px;
+      background-image: radial-gradient(circle, var(--dot-line) 1.5px, transparent 1.5px);
+      background-size: 3px 12px;
+      background-repeat: repeat-y;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Draggable GSAP Vertical Track */
+    .timeline-track {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 28px;
+      padding: calc(50vh - 120px) 0;
+      padding: calc(50vh - 80px) 0;
+      width: 100%;
+      will-change: transform;
+    }
+
+    /* Individual Vertical Milestone (Wheel on left resting against 3px track) */
+    .milestone {
+      position: relative;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: center;
+      padding-left: 3px;
+      z-index: 2;
+      /* Per-card 3D drum transform is written by JS every frame. Each card carries its
+         own perspective() (no preserve-3d ancestor), so hit-testing stays exact and
+         iOS touch scrolling is unaffected. */
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      /* Vanishing point / pivot on the rail edge so wheels stay on the dotted line */
+      transform-origin: 0 50%;
+    }
+
+    body:has(#side-toggle:checked) .milestone {
+      transform-origin: 100% 50%;
+    }
+
+    /* Convex / concave curve toggle (header) */
+    .curve-toggle {
+      font: inherit;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px 0 10px;
+      border-radius: 9999px;
+      background: var(--toggle-bg);
+      border: 1px solid var(--toggle-border);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .curve-toggle svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .curve-toggle[aria-pressed="true"] svg {
+      transform: scaleX(-1);
+    }
+
+    .curve-toggle:focus-visible {
+      outline: 2px solid var(--active-accent);
+      outline-offset: 2px;
+    }
+
+    .milestone__card {
+      position: relative;
+      width: 176px;
+      border-radius: 10px;
+      background: var(--accent);
+      overflow: hidden;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+      transition: outline-color 0.18s ease;
+      cursor: pointer;
+    }
+
+    .milestone:hover .milestone__card,
+    .milestone.is-active .milestone__card {
+      outline-color: var(--accent);
+    }
+
+    .milestone__cap {
+      height: 24px;
+      background: var(--accent);
+      box-shadow: inset 0 -4px 6px rgba(0, 0, 0, 0.14);
+    }
+
+    .milestone__year {
+      background: var(--card-band);
+      color: var(--accent);
+      text-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.4;
+      padding: 1px 8px;
+    }
+
+    .milestone__body {
+      background: var(--accent);
+      color: rgba(255, 255, 255, 0.94);
+      font-size: 11px;
+      line-height: 1.45;
+      text-align: center;
+      padding: 12px 14px 16px;
+      min-height: 92px;
+      box-shadow: inset 0 5px 8px rgba(0, 0, 0, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Left-pointing Triangle Pointer */
+    .milestone__pointer {
+      width: 0;
+      height: 0;
+      border-top: 11px solid transparent;
+      border-bottom: 11px solid transparent;
+      border-right: 13px solid var(--accent);
+      margin-right: -1px;
+    }
+
+    /* Simple milestone dot centred on the dotted rail (rail centre = 12.5px, inset from
+       the screen edge so the selection ring is never clipped).
+       Margins keep the pointer/card exactly where they were with the old 22px wheel. */
+    .milestone__dot {
+      position: relative;
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      margin-left: 4px;
+      margin-right: 13px;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px var(--bg-base);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .milestone.is-active .milestone__dot {
+      box-shadow: 0 0 0 3px var(--bg-base), 0 0 0 4.5px var(--accent);
+    }
+
+    body:has(#side-toggle:checked) .timeline-dock {
+      left: auto;
+      right: 0;
+      padding-left: 0;
+      padding-right: 5px;
+    }
+
+    body:has(#side-toggle:checked) .timeline-baseline {
+      left: auto;
+      right: 11px;
+    }
+
+    body:has(#side-toggle:checked) .timeline-track {
+      align-items: flex-end;
+    }
+
+    body:has(#side-toggle:checked) .milestone {
+      flex-direction: row;
+      padding-left: 0;
+      padding-right: 3px;
+    }
+
+    body:has(#side-toggle:checked) .milestone__pointer {
+      border-right: 0;
+      border-left: 13px solid var(--accent);
+      margin-right: 0;
+      margin-left: -1px;
+    }
+
+    body:has(#side-toggle:checked) .milestone__dot {
+      margin-right: 4px;
+      margin-left: 13px;
+    }
+
+    @media (max-width: 720px) {
+      .drag-hint {
+        display: none;
+      }
+
+      .curve-toggle span {
+        display: none;
+      }
+
+      .curve-toggle {
+        padding: 0 8px;
+      }
+
+      .timeline-dock {
+        width: 205px;
+        padding-left: 5px;
+      }
+
+      body:has(#side-toggle:checked) .timeline-dock {
+        padding-left: 0;
+        padding-right: 5px;
+      }
+
+      .timeline-viewport {
+        width: 200px;
+      }
+
+      .milestone__card {
+        width: 146px;
+      }
+
+      .stage-info {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <input type="checkbox" id="theme-toggle" class="toggle-input" aria-label="Toggle dark and light mode" />
+  <input type="checkbox" id="side-toggle" class="toggle-input" checked aria-label="Move timeline to left or right side" />
+
+  <header class="top-bar">
+    <div class="top-bar__left">
+      <a href="index.html" class="top-bar__back">← Demos</a>
+      <span class="top-bar__title">Vertical Wheel Timeline</span>
+    </div>
+    <div class="top-bar__controls">
+      <button type="button" class="nav-btn" id="btn-prev" aria-label="Scroll timeline up">↑</button>
+      <button type="button" class="nav-btn" id="btn-next" aria-label="Scroll timeline down">↓</button>
+      <span class="drag-hint">Drag timeline ↑ ↓</span>
+      <button type="button" class="curve-toggle" id="curve-toggle" aria-pressed="false" title="Switch wheel curve between convex and concave">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3c6 5 6 13 0 18"></path></svg>
+        <span id="curve-label">Convex</span>
+      </button>
+      <label for="side-toggle" class="side-toggle" title="Switch timeline between left and right">
+        <span>L</span>
+        <span class="theme-toggle__track" aria-hidden="true">
+          <span class="side-toggle__thumb"></span>
+        </span>
+        <span>R</span>
+      </label>
+      <label for="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
+        <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path
+            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41">
+          </path>
+        </svg>
+        <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+        <span class="theme-toggle__track" aria-hidden="true">
+          <span class="theme-toggle__thumb"></span>
+        </span>
+      </label>
+    </div>
+  </header>
+
+  <section class="stage-info" aria-live="polite">
+    <span class="stage-info__kicker">Selected Milestone</span>
+    <div class="stage-info__year" id="active-year" style="color: #5e6881;">2003</div>
+    <p class="stage-info__desc" id="active-desc">
+      Adopted rich typography, asynchronous data fetching, and smooth browser-native transitions.
+    </p>
+  </section>
+
+  <section class="timeline-dock" aria-label="Draggable vertical timeline">
+    <button type="button" class="dock-pin" id="dock-pin" aria-pressed="false" title="Pin timeline (keep it visible)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 17v5"></path>
+        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+      </svg>
+      <span class="dock-pin__label--unpinned">Pin</span>
+      <span class="dock-pin__label--pinned">Pinned</span>
+    </button>
+    <div class="timeline-viewport" id="timeline-viewport">
+      <div class="timeline-baseline" aria-hidden="true"></div>
+      <div class="timeline-track" id="timeline-track">
+        <article class="milestone" style="--accent: #00a5b5;" data-year="1996"
+          data-detail="First web prototype launched with static HTML tables, early CSS styling, and foundational interactive links.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">1996</div>
+            <div class="milestone__body">First web prototype launched with static layouts and early CSS styling.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #527c88;" data-year="2000"
+          data-detail="Transitioned to modular component systems, vector graphics, and fluid multi-column layouts.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2000</div>
+            <div class="milestone__body">Modular component systems and fluid multi-column layouts introduced.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone is-active" style="--accent: #5e6881;" data-year="2003"
+          data-detail="Adopted rich typography, asynchronous data fetching, and smooth browser-native transitions.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2003</div>
+            <div class="milestone__body">Rich typography and smooth asynchronous transitions adopted across views.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #767bb0;" data-year="2006"
+          data-detail="Introduced responsive grids and cross-device media queries for emerging mobile viewports.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2006</div>
+            <div class="milestone__body">Responsive grids and fluid breakpoints built for mobile viewports.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #767779;" data-year="2008"
+          data-detail="Hardware-accelerated CSS transforms enabled fluid 60fps 2D and 3D spatial interfaces.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2008</div>
+            <div class="milestone__body">Hardware-accelerated transforms enabled fluid 60fps spatial motion.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #00a5b5;" data-year="2011"
+          data-detail="Unified design tokens, flexbox architectures, and tactile touch-first gestures.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2011</div>
+            <div class="milestone__body">Unified design tokens and tactile touch-first gesture controls shipped.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #527c88;" data-year="2015"
+          data-detail="Precision timeline choreography and physics-based easing curves powered by GSAP.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2015</div>
+            <div class="milestone__body">Precision timeline choreography and physics easing powered by GSAP.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #5e6881;" data-year="2018"
+          data-detail="WebGL shaders and 3D perspective corridors brought editorial depth to the browser.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2018</div>
+            <div class="milestone__body">WebGL shaders and 3D perspective corridors brought editorial depth.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #767bb0;" data-year="2021"
+          data-detail="Adaptive light/dark themes, container queries, and zero-JS CSS state patterns.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2021</div>
+            <div class="milestone__body">Adaptive themes and modern zero-JS CSS state patterns standardized.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #767779;" data-year="2023"
+          data-detail="Micro-interaction systems combining draggable physics with crisp typographic hierarchy.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2023</div>
+            <div class="milestone__body">Micro-interaction systems pairing draggable physics with clean hierarchy.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #00a5b5;" data-year="2025"
+          data-detail="Curated SpinPages showcase uniting pure CSS motion studies and GSAP experiments.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2025</div>
+            <div class="milestone__body">Curated SpinPages showcase uniting CSS motion and GSAP experiments.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+
+        <article class="milestone" style="--accent: #527c88;" data-year="2026"
+          data-detail="Next-generation interactive web experiences crafted with precision and restraint.">
+          <div class="milestone__card">
+            <div class="milestone__cap"></div>
+            <div class="milestone__year">2026</div>
+            <div class="milestone__body">Next-generation interactive web experiences built with precision.</div>
+          </div>
+          <div class="milestone__pointer"></div>
+          <div class="milestone__dot"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    gsap.registerPlugin(Draggable);
+
+    const viewport = document.getElementById("timeline-viewport");
+    const track = document.getElementById("timeline-track");
+    const milestones = Array.from(document.querySelectorAll(".milestone"));
+    const activeYearEl = document.getElementById("active-year");
+    const activeDescEl = document.getElementById("active-desc");
+    const btnPrev = document.getElementById("btn-prev");
+    const btnNext = document.getElementById("btn-next");
+    const sideToggle = document.getElementById("side-toggle");
+
+    let cachedBounds = { minY: 0, maxY: 0 };
+    let vpHalfHeight = viewport.clientHeight / 2;
+    let milestoneMeta = [];
+    let currentActive = null;
+    let targetScrollY = 0;
+
+    function measureLayout() {
+      vpHalfHeight = viewport.clientHeight / 2;
+      const rect = viewport.getBoundingClientRect();
+      vpHalfHeight = window.innerHeight / 2 - rect.top;
+      const overflow = Math.max(0, track.scrollHeight - viewport.clientHeight);
+      cachedBounds = { minY: -overflow, maxY: 0 };
+      milestoneMeta = milestones.map((el) => ({
+        el,
+        center: el.offsetTop + el.offsetHeight / 2,
+        accent: getComputedStyle(el).getPropertyValue("--accent").trim()
+      }));
+      // Drum radius scales with the screen: the visible height wraps ~80° of the wheel,
+      // so cards run edge to edge instead of bunching up in the middle
+      drumRadius = Math.max(380, window.innerHeight * 0.72);
+    }
+
+    function clampY(val) {
+      return Math.max(cachedBounds.minY, Math.min(cachedBounds.maxY, val));
+    }
+
+    function selectMilestone(el, accent) {
+      if (currentActive === el) return;
+      if (currentActive) currentActive.classList.remove("is-active");
+      currentActive = el;
+      el.classList.add("is-active");
+      activeYearEl.textContent = el.dataset.year;
+      activeYearEl.style.color = accent;
+      document.documentElement.style.setProperty("--active-accent", accent);
+      activeDescEl.textContent = el.dataset.detail;
+    }
+
+    // ---- Giant-wheel 3D drum ------------------------------------------------
+    // Each card sits on a virtual drum of radius R whose axis is horizontal and passes
+    // through the vertical centre of the screen. A card's distance from that centre
+    // (cy) maps to an angle theta = cy / R. Then:
+    //   convex  (outside of the wheel): z = R(cos θ − 1)  -> edges recede,  tilt away
+    //   concave (inside of the wheel):  z = R(1 − cos θ)  -> edges approach, tilt toward
+    //   both: on-screen y compresses to R·sin θ
+    // perspective() is wrapped in translateY(∓cy) so the vanishing point is the screen
+    // centre rather than each card's own centre: every card shares one camera.
+    const PERSPECTIVE = 1100;
+    const MAX_ANGLE = 1.3;          // ~74°: cards beyond this are fully faded
+    const FADE_START = 0.95;        // ~54°: past the visible edge, so the wheel fills the full height
+    let drumRadius = 600;
+    let curveSign = 1;              // 1 = convex, -1 = concave
+    const curveToggle = document.getElementById("curve-toggle");
+    const curveLabel = document.getElementById("curve-label");
+    const CURVE_KEY = "vtimeline_v2:curve";
+
+    function updateDrum(y) {
+      for (let i = 0; i < milestoneMeta.length; i++) {
+        const m = milestoneMeta[i];
+        const cy = m.center + y - vpHalfHeight;
+        const theta = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, cy / drumRadius));
+        const dy = drumRadius * Math.sin(theta) - cy;
+        const z = curveSign * drumRadius * (Math.cos(theta) - 1);
+        const rx = -curveSign * theta * 57.29578;
+        const a = Math.abs(theta);
+        const opacity = a <= FADE_START ? 1 : Math.max(0, 1 - (a - FADE_START) / (MAX_ANGLE - FADE_START));
+        m.el.style.transform =
+          `translateY(${-cy}px) perspective(${PERSPECTIVE}px) ` +
+          `translate3d(0, ${cy + dy}px, ${z}px) rotateX(${rx}deg)`;
+        m.el.style.opacity = opacity;
+        // Fully faded cards shouldn't catch clicks
+        m.el.style.pointerEvents = opacity < 0.05 ? "none" : "";
+      }
+    }
+
+    // Name kept from v1; it now only re-projects the cards onto the drum
+    function syncWheels(yPos) {
+      const y = yPos !== undefined ? yPos : gsap.getProperty(track, "y");
+      updateDrum(y);
+    }
+
+    function setCurve(concave) {
+      curveSign = concave ? -1 : 1;
+      curveToggle.setAttribute("aria-pressed", String(concave));
+      curveLabel.textContent = concave ? "Concave" : "Convex";
+      try { localStorage.setItem(CURVE_KEY, concave ? "concave" : "convex"); } catch (_) {}
+      syncWheels();
+    }
+
+    curveToggle.addEventListener("click", () => setCurve(curveSign === 1));
+
+    sideToggle.addEventListener("change", () => syncWheels());
+
+    measureLayout();
+    {
+      let saved = null;
+      try { saved = localStorage.getItem(CURVE_KEY); } catch (_) {}
+      curveSign = saved === "concave" ? -1 : 1;
+      curveToggle.setAttribute("aria-pressed", String(curveSign === -1));
+      curveLabel.textContent = curveSign === -1 ? "Concave" : "Convex";
+    }
+
+    const yTo = gsap.quickTo(track, "y", {
+      duration: 0.55,
+      ease: "power3.out",
+      force3D: true,
+      onUpdate() {
+        syncWheels();
+      }
+    });
+
+    function animateToY(y) {
+      targetScrollY = clampY(y);
+      yTo(targetScrollY);
+    }
+
+    function centerMilestone(el, animate = true) {
+      const meta = milestoneMeta.find((m) => m.el === el);
+      if (!meta) return;
+      selectMilestone(meta.el, meta.accent);
+      const dest = clampY(vpHalfHeight - meta.center);
+      targetScrollY = dest;
+      if (animate) {
+        yTo(dest);
+        gsap.to(track, {
+          y: dest,
+          duration: 0.65,
+          ease: "power3.out",
+          force3D: true,
+          overwrite: true,
+          onUpdate: () => syncWheels(),
+          onComplete: () => draggable.update()
+        });
+      } else {
+        gsap.set(track, { y: dest, force3D: true });
+        syncWheels(dest);
+      }
+    }
+
+    let lastY = 0;
+    let lastTime = 0;
+    let velocityY = 0;
+
+    const [draggable] = Draggable.create(track, {
+      type: "y",
+      bounds: cachedBounds,
+      edgeResistance: 0.72,
+      dragClickables: true,
+      allowNativeTouchScrolling: false,
+      onPress() {
+        gsap.killTweensOf(track);
+        lastY = this.y;
+        lastTime = performance.now();
+        velocityY = 0;
+      },
+      onDrag() {
+        const now = performance.now();
+        const dt = Math.max(8, now - lastTime);
+        velocityY = 0.6 * velocityY + 0.4 * ((this.y - lastY) / dt);
+        lastY = this.y;
+        lastTime = now;
+        targetScrollY = this.y;
+        syncWheels(this.y);
+      },
+      onDragEnd() {
+        const momentum = velocityY * 260;
+        animateToY(this.y + momentum);
+      },
+      onClick(e) {
+        const m = e.target.closest(".milestone");
+        if (m) centerMilestone(m, true);
+      }
+    });
+
+    // Start centered on 2003 (milestones[2])
+    centerMilestone(milestones[2], false);
+    draggable.update();
+
+    // Auto-hide timeline after 3 seconds of inactivity; reveal on edge hover or interaction
+    const timelineDock = document.querySelector(".timeline-dock");
+    let autoHideTimer = null;
+    let isDockHovered = false;
+    const dockPin = document.getElementById("dock-pin");
+    const PIN_KEY = "vtimeline_v2:pinned";
+    let isPinned = false;
+    try { isPinned = localStorage.getItem(PIN_KEY) === "1"; } catch (_) {}
+
+    function scheduleAutoHide() {
+      clearTimeout(autoHideTimer);
+      if (isPinned) return; // pinned: always visible, no countdown
+      autoHideTimer = setTimeout(() => {
+        if (!isDockHovered && !draggable.isDragging) {
+          timelineDock.classList.add("is-hidden");
+        }
+      }, 3000);
+    }
+
+    function revealTimeline() {
+      timelineDock.classList.remove("is-hidden");
+      scheduleAutoHide();
+    }
+
+    // Pin keeps the timeline always visible; unpinning restarts the auto-hide countdown
+    function setPinned(pinned) {
+      isPinned = pinned;
+      dockPin.setAttribute("aria-pressed", String(pinned));
+      dockPin.title = pinned ? "Unpin timeline (auto-hide when idle)" : "Pin timeline (keep it visible)";
+      try { localStorage.setItem(PIN_KEY, pinned ? "1" : "0"); } catch (_) {}
+      revealTimeline();
+    }
+
+    dockPin.addEventListener("click", () => setPinned(!isPinned));
+    setPinned(isPinned);
+
+    timelineDock.addEventListener("pointerenter", () => {
+      isDockHovered = true;
+      revealTimeline();
+    });
+
+    timelineDock.addEventListener("pointerleave", () => {
+      isDockHovered = false;
+      scheduleAutoHide();
+    });
+
+    // Clicking anywhere on the page (including main content) brings the timeline back
+    document.addEventListener("pointerdown", revealTimeline);
+    sideToggle.addEventListener("change", revealTimeline);
+
+    window.addEventListener("pointermove", (e) => {
+      const nearEdge = sideToggle.checked
+        ? e.clientX >= window.innerWidth - 140
+        : e.clientX <= 140;
+      if (nearEdge) revealTimeline();
+    }, { passive: true });
+
+    btnPrev.addEventListener("click", () => {
+      revealTimeline();
+      animateToY(targetScrollY + 240);
+    });
+    btnNext.addEventListener("click", () => {
+      revealTimeline();
+      animateToY(targetScrollY - 240);
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      revealTimeline();
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      animateToY(targetScrollY - delta * 1.2);
+    }, { passive: false });
+
+    window.addEventListener("resize", () => {
+      measureLayout();
+      draggable.applyBounds(cachedBounds);
+      const clamped = clampY(gsap.getProperty(track, "y"));
+      targetScrollY = clamped;
+      gsap.set(track, { y: clamped, force3D: true });
+      syncWheels(clamped);
+    });
+
+    // Start initial 3-second auto-hide countdown
+    scheduleAutoHide();
+  </script>
+</body>
+
+</html>
