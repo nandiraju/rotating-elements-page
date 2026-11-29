@@ -500,7 +500,7 @@
       transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    .curve-toggle[aria-pressed="true"] svg {
+    .curve-toggle[data-curve="concave"] svg {
       transform: scaleX(-1);
     }
 
@@ -673,8 +673,8 @@
       <button type="button" class="nav-btn" id="btn-prev" aria-label="Scroll timeline up">↑</button>
       <button type="button" class="nav-btn" id="btn-next" aria-label="Scroll timeline down">↓</button>
       <span class="drag-hint">Drag timeline ↑ ↓</span>
-      <button type="button" class="curve-toggle" id="curve-toggle" aria-pressed="false" title="Switch wheel curve between convex and concave">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3c6 5 6 13 0 18"></path></svg>
+      <button type="button" class="curve-toggle" id="curve-toggle" data-curve="convex" aria-label="Timeline shape: Convex" title="Cycle timeline shape: convex, concave, straight">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path id="curve-icon" d="M8 3c6 5 6 13 0 18"></path></svg>
         <span id="curve-label">Convex</span>
       </button>
       <label for="side-toggle" class="side-toggle" title="Switch timeline between left and right">
@@ -920,12 +920,35 @@
     const MAX_ANGLE = 1.3;          // ~74°: cards beyond this are fully faded
     const FADE_START = 0.95;        // ~54°: past the visible edge, so the wheel fills the full height
     let drumRadius = 600;
-    let curveSign = 1;              // 1 = convex, -1 = concave
+    // Shape modes: convex (outside of the wheel), concave (inside), straight (flat list)
+    const CURVES = {
+      convex:   { sign: 1,  label: "Convex",   icon: "M8 3c6 5 6 13 0 18" },
+      concave:  { sign: -1, label: "Concave",  icon: "M8 3c6 5 6 13 0 18" }, // mirrored in CSS
+      straight: { sign: 0,  label: "Straight", icon: "M12 3v18" }
+    };
+    const CURVE_ORDER = ["convex", "concave", "straight"];
+    let curveMode = "convex";
+    let curveSign = 1;
+    let flatApplied = false;        // straight mode: styles cleared once, then skipped
     const curveToggle = document.getElementById("curve-toggle");
     const curveLabel = document.getElementById("curve-label");
+    const curveIcon = document.getElementById("curve-icon");
     const CURVE_KEY = "vtimeline_v2:curve";
 
     function updateDrum(y) {
+      if (curveSign === 0) {
+        // Straight: plain vertical list. Clear the 3D styles once; no per-frame work.
+        if (!flatApplied) {
+          for (const m of milestoneMeta) {
+            m.el.style.transform = "";
+            m.el.style.opacity = "";
+            m.el.style.pointerEvents = "";
+          }
+          flatApplied = true;
+        }
+        return;
+      }
+      flatApplied = false;
       for (let i = 0; i < milestoneMeta.length; i++) {
         const m = milestoneMeta[i];
         const cy = m.center + y - vpHalfHeight;
@@ -950,15 +973,27 @@
       updateDrum(y);
     }
 
-    function setCurve(concave) {
-      curveSign = concave ? -1 : 1;
-      curveToggle.setAttribute("aria-pressed", String(concave));
-      curveLabel.textContent = concave ? "Concave" : "Convex";
-      try { localStorage.setItem(CURVE_KEY, concave ? "concave" : "convex"); } catch (_) {}
+    function applyCurve(mode) {
+      const c = CURVES[mode] || CURVES.convex;
+      curveMode = CURVES[mode] ? mode : "convex";
+      curveSign = c.sign;
+      curveToggle.dataset.curve = curveMode;
+      curveToggle.setAttribute("aria-label", `Timeline shape: ${c.label}`);
+      curveLabel.textContent = c.label;
+      curveIcon.setAttribute("d", c.icon);
+    }
+
+    function setCurve(mode) {
+      applyCurve(mode);
+      try { localStorage.setItem(CURVE_KEY, curveMode); } catch (_) {}
       syncWheels();
     }
 
-    curveToggle.addEventListener("click", () => setCurve(curveSign === 1));
+    // Cycle convex -> concave -> straight -> convex
+    curveToggle.addEventListener("click", () => {
+      const next = CURVE_ORDER[(CURVE_ORDER.indexOf(curveMode) + 1) % CURVE_ORDER.length];
+      setCurve(next);
+    });
 
     sideToggle.addEventListener("change", () => syncWheels());
 
@@ -966,9 +1001,7 @@
     {
       let saved = null;
       try { saved = localStorage.getItem(CURVE_KEY); } catch (_) {}
-      curveSign = saved === "concave" ? -1 : 1;
-      curveToggle.setAttribute("aria-pressed", String(curveSign === -1));
-      curveLabel.textContent = curveSign === -1 ? "Concave" : "Convex";
+      applyCurve(saved);
     }
 
     const yTo = gsap.quickTo(track, "y", {
