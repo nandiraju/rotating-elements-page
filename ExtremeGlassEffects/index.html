@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glass Cards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="glass-card.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #06060d;
+      color: #fff;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Colourful light field behind the glass — this is what the glass refracts */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      background:
+        radial-gradient(60% 50% at 50% 110%, rgba(76, 29, 149, 0.55), transparent 70%),
+        #06060d;
+    }
+    .backdrop span {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(70px);
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .backdrop span:nth-child(1) { width: 38vw; height: 38vw; left: 2%;  top: 10%; background: #2563eb; opacity: .75; }
+    .backdrop span:nth-child(2) { width: 34vw; height: 34vw; left: 30%; top: -6%; background: #9333ea; opacity: .7; animation-duration: 22s; }
+    .backdrop span:nth-child(3) { width: 36vw; height: 36vw; right: 2%; top: 22%; background: #f97316; opacity: .7; animation-duration: 16s; }
+    .backdrop span:nth-child(4) { width: 30vw; height: 30vw; left: 20%; bottom: -8%; background: #db2777; opacity: .55; animation-duration: 20s; }
+    .backdrop span:nth-child(5) { width: 26vw; height: 26vw; right: 22%; bottom: 0; background: #0ea5e9; opacity: .55; animation-duration: 24s; }
+    @keyframes drift {
+      to { transform: translate(4vw, 3vw) scale(1.1); }
+    }
+
+    header {
+      text-align: center;
+      padding: 64px 24px 8px;
+    }
+    header h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #e0f2fe, #c4b5fd 45%, #fdba74);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    header p { margin-top: 10px; color: rgba(255, 255, 255, 0.6); letter-spacing: 0.3em; font-size: 0.8rem; text-transform: uppercase; }
+
+    /* ---------- Glare switch (glass segmented toggle) ---------- */
+    .glare-switch {
+      margin: 28px auto 0;
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      position: relative;
+      padding: 5px;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      font: 600 0.82rem/1 'Inter', sans-serif;
+      letter-spacing: 0.06em;
+      color: #fff;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.6),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 10px 30px -10px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+    }
+    .glare-switch span {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      opacity: 0.6;
+      transition: opacity 0.3s ease;
+    }
+    .glare-switch span svg { width: 22px; height: 12px; }
+    .glare-switch[aria-checked="false"] span:first-of-type,
+    .glare-switch[aria-checked="true"] span:last-of-type { opacity: 1; }
+    /* Sliding glass knob — transform only, so it stays on the compositor */
+    .glare-switch::before {
+      content: "";
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      left: 5px;
+      width: calc(50% - 5px);
+      border-radius: 999px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.12));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -1px 0 rgba(251, 146, 60, 0.6),
+        0 4px 14px -4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .glare-switch[aria-checked="true"]::before { transform: translateX(100%); }
+    .glare-switch:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 0.45s;
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+      gap: 48px;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 48px 32px 96px;
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+
+  <header>
+    <h1>Glass Cards</h1>
+    <p>Blur · Depth · Light</p>
+    <button class="glare-switch" id="glareSwitch" role="switch" aria-checked="false" aria-label="Wave glare">
+      <span>
+        <svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 11 19 1"/></svg>
+        LINE
+      </span>
+      <span>
+        <svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 7c3-5 5-5 7 0s4 5 7 0 4-5 6-1"/></svg>
+        WAVE
+      </span>
+    </button>
+  </header>
+
+  <main class="grid" id="grid">
+    <!-- Static HTML usage: copy this block and change the content -->
+    <article class="glass-card">
+      <div class="glass-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.35 5.2 4.8 9.65 10 10-5.2.35-9.65 4.8-10 10-.35-5.2-4.8-9.65-10-10 5.2-.35 9.65-4.8 10-10Z"/></svg>
+      </div>
+      <span class="glass-card__menu" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="glass-card__body">
+        <h3 class="glass-card__title">Glass Card</h3>
+        <p class="glass-card__text">A beautiful 3D glass card with iridescent edges and smooth blur.</p>
+      </div>
+      <svg class="glass-card__wave" viewBox="0 0 400 70" fill="none" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 42C45 12 85 12 130 42s90 30 135-6 90-18 145 10" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <span class="glass-card__badge">3D</span>
+    </article>
+
+    <!-- Same component, different tints via CSS variables -->
+    <article class="glass-card" style="--tint-a:#22d3ee; --tint-b:#818cf8; --tint-c:#f472b6;">
+      <div class="glass-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>
+      </div>
+      <span class="glass-card__menu" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="glass-card__body">
+        <h3 class="glass-card__title">Lightning Fast</h3>
+        <p class="glass-card__text">Pure CSS rendering with GPU-accelerated backdrop blur.</p>
+      </div>
+      <span class="glass-card__badge">PRO</span>
+    </article>
+  </main>
+
+  <script src="glass-card.js"></script>
+  <script>
+    GlassCard.init();
+
+    // JS usage: generate cards from data
+    const grid = document.getElementById('grid');
+    [
+      { icon: 'layers', title: 'Layered Depth', text: 'Inner bevels and edge light give real glass thickness.', badge: 'UI',
+        tints: ['#60a5fa', '#c084fc', '#fbbf24'] },
+      { icon: 'shield', title: 'Secure Vault', text: 'Your data, protected behind a crystal-clear interface.', badge: 'SAFE',
+        tints: ['#34d399', '#38bdf8', '#a78bfa'] },
+      { icon: 'cloud', title: 'Cloud Sync', text: 'Everything stays in sync across all of your devices.', wave: false,
+        tints: ['#7dd3fc', '#a855f7', '#fb7185'] },
+      { icon: 'heart', title: 'Made with Care', text: 'Thoughtful details in every pixel of the experience.', badge: '♥',
+        tints: ['#f472b6', '#c084fc', '#fb923c'] },
+    ].forEach((data) => grid.appendChild(GlassCard.create(data)));
+
+    // Staggered entrance (Web Animations API, compositor-only properties)
+    GlassCard.reveal();
+
+    // Glare switch: slanted line <-> wave
+    const glareSwitch = document.getElementById('glareSwitch');
+    glareSwitch.addEventListener('click', () => {
+      const wave = glareSwitch.getAttribute('aria-checked') !== 'true';
+      glareSwitch.setAttribute('aria-checked', String(wave));
+      GlassCard.setGlare(wave ? 'wave' : 'line');
+    });
+  </script>
+</body>
+</html>
