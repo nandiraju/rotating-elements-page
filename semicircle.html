@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en-GB" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Srikanandiraju</title>
+  <meta name="description" content="Srikanandiraju — Interactive showcase featuring screens travelling along a semicircular arc." />
+  <meta name="keywords" content="Srikanandiraju, portfolio, showcase, mobile apps, web design, CSS animation" />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)" />
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Srikanandiraju" />
+  <meta property="og:title" content="Srikanandiraju" />
+  <meta property="og:description" content="Srikanandiraju — Interactive showcase featuring screens travelling along a semicircular arc." />
+  <meta property="og:image" content="images/01-cancer-types.png" />
+  <meta property="og:locale" content="en_GB" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Srikanandiraju" />
+  <meta name="twitter:description" content="Srikanandiraju — Interactive showcase featuring screens travelling along a semicircular arc." />
+  <meta name="twitter:image" content="images/01-cancer-types.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ---------- Theme tokens ---------- */
+    :root {
+      --bg: #ffffff;
+      --fg: #18181b;
+      --muted-fg: #77777d;
+      --pill-bg: #18181b;
+      --pill-fg: #ffffff;
+      --menu-bg: #ffffff;
+      --menu-border: rgba(0, 0, 0, 0.1);
+      --menu-hover: rgba(0, 0, 0, 0.05);
+      --card-shadow: 0 28px 56px -22px rgba(0, 0, 0, 0.32), 0 6px 16px -8px rgba(0, 0, 0, 0.12);
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e0e0f;
+        --fg: #f4f4f5;
+        --muted-fg: #9a9aa2;
+        --pill-bg: #f4f4f5;
+        --pill-fg: #0e0e0f;
+        --menu-bg: #19191b;
+        --menu-border: rgba(255, 255, 255, 0.12);
+        --menu-hover: rgba(255, 255, 255, 0.07);
+        --card-shadow: 0 28px 56px -22px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
+        color-scheme: dark;
+      }
+    }
+
+    /* Checked toggle inverts whatever the system preference is */
+    html:has(#theme-toggle:checked) {
+      --bg: #0e0e0f;
+      --fg: #f4f4f5;
+      --muted-fg: #9a9aa2;
+      --pill-bg: #f4f4f5;
+      --pill-fg: #0e0e0f;
+      --menu-bg: #19191b;
+      --menu-border: rgba(255, 255, 255, 0.12);
+      --menu-hover: rgba(255, 255, 255, 0.07);
+      --card-shadow: 0 28px 56px -22px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      color-scheme: dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:has(#theme-toggle:checked) {
+        --bg: #ffffff;
+        --fg: #18181b;
+        --muted-fg: #77777d;
+        --pill-bg: #18181b;
+        --pill-fg: #ffffff;
+        --menu-bg: #ffffff;
+        --menu-border: rgba(0, 0, 0, 0.1);
+        --menu-hover: rgba(0, 0, 0, 0.05);
+        --card-shadow: 0 28px 56px -22px rgba(0, 0, 0, 0.32), 0 6px 16px -8px rgba(0, 0, 0, 0.12);
+        color-scheme: light;
+      }
+    }
+
+    /* ---------- Arc geometry ----------
+       --R      radius of the circle the cards ride on
+       --apex   viewport Y of the top-most card centre
+       --count  number of cards on the full ring (must match the markup)
+       --dur    time for one full revolution */
+    :root {
+      --R: max(62vw, 560px);
+      --apex: 62svh;
+      --count: 27;
+      --dur: 110s;
+      --card-w: calc(var(--R) * 0.194);
+      --card-h: calc(var(--R) * 0.134);
+      --card-radius: calc(var(--R) * 0.011);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .toggle-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ---------- Header ---------- */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 20;
+      padding: 12px clamp(16px, 2.2vw, 40px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .wordmark {
+      font-size: clamp(22px, 2vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: clamp(10px, 1.4vw, 24px);
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .site-nav__label {
+      color: var(--muted-fg);
+      white-space: nowrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 9999px;
+      background: var(--pill-bg);
+      color: var(--pill-fg);
+      white-space: nowrap;
+      transition: transform 0.15s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .pill:hover { transform: scale(1.04); }
+    .pill:active { transform: scale(0.97); }
+
+    .theme-dot {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .theme-dot::before {
+      content: "";
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--fg);
+      transition: transform 0.2s ease, background-color 0.25s ease;
+    }
+
+    .theme-dot:hover::before { transform: scale(1.25); }
+
+    #theme-toggle:focus-visible ~ .site-header .theme-dot {
+      outline: 2px solid var(--fg);
+      outline-offset: -6px;
+    }
+
+    .menu { position: relative; }
+
+    .menu > summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: 44px;
+      padding: 0 6px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .menu > summary::-webkit-details-marker { display: none; }
+
+    .menu__icon {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .menu[open] .menu__icon { transform: rotate(45deg); }
+
+    .menu__list {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      min-width: 190px;
+      padding: 6px;
+      list-style: none;
+      border-radius: 16px;
+      background: var(--menu-bg);
+      border: 1px solid var(--menu-border);
+      box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.25);
+    }
+
+    .menu__list a {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    .menu__list a:hover { background: var(--menu-hover); }
+    .menu__list a[aria-current="page"] { color: var(--muted-fg); }
+
+    /* ---------- Hero copy ---------- */
+    .hero {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: calc(var(--apex) - var(--card-h) / 2);
+      padding: 13svh 20px 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .hero__eyebrow,
+    .hero__hint {
+      color: var(--muted-fg);
+      font-weight: 400;
+    }
+
+    .hero__eyebrow { font-size: clamp(15px, min(1.3vw, 2.4svh), 34px); }
+    .hero__hint { font-size: clamp(13px, min(1vw, 1.8svh), 26px); }
+
+    .hero__title {
+      margin: 0.42em 0 0.55em;
+      max-width: 16em;
+      font-size: clamp(30px, min(4.7vw, 8.2svh), 132px);
+      font-weight: 500;
+      line-height: 1.06;
+      letter-spacing: -0.045em;
+      text-wrap: balance;
+    }
+
+    .hero > * {
+      animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    .hero > :nth-child(2) { animation-delay: 0.08s; }
+    .hero > :nth-child(3) { animation-delay: 0.16s; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* ---------- Semicircle of cards ----------
+       Each .arc-item is a zero-size pivot sitting on the circle's centre
+       (far below the fold). Its image is pushed up by one radius, so
+       rotating the pivot carries the image around the circle. Only
+       `transform` is animated, so every card is its own compositor layer
+       and the motion runs off the main thread at the display's native
+       refresh rate (120 fps on 120 Hz screens). All cards share one
+       keyframe set; a negative delay spreads them evenly round the ring. */
+    .arc {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .arc__ring {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--apex) + var(--R));
+      width: 0;
+      height: 0;
+    }
+
+    .arc-item {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      will-change: transform;
+      animation: orbit var(--dur) linear infinite;
+      animation-delay: calc(var(--dur) / var(--count) * var(--i) * -1);
+    }
+
+    .arc-item img {
+      position: absolute;
+      left: calc(var(--card-w) / -2);
+      top: calc(var(--R) * -1 - var(--card-h) / 2);
+      width: var(--card-w);
+      height: var(--card-h);
+      display: block;
+      object-fit: cover;
+      object-position: 50% 0;
+      border-radius: var(--card-radius);
+      box-shadow: var(--card-shadow);
+      outline: 1px solid transparent; /* smooths rotated edges */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @keyframes orbit {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(-360deg); }
+    }
+
+    @media (hover: hover) {
+      .arc__ring:hover .arc-item { animation-play-state: paused; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .arc-item { animation-play-state: paused; }
+      .hero > * { animation: none; }
+    }
+
+    @media (max-width: 720px) {
+      :root {
+        --R: 780px;
+        --apex: 60svh;
+      }
+      .hero { padding-top: 9svh; }
+      .site-nav__label { display: none; }
+      .pill { height: 40px; padding: 0 16px; }
+      .menu__label { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <input type="checkbox" id="theme-toggle" class="toggle-input" aria-label="Toggle dark and light mode" />
+
+  <header class="site-header">
+    <a class="wordmark" href="index.html">srika</a>
+    <nav class="site-nav" aria-label="Primary">
+      <span class="site-nav__label">iCore Multiomics Explorer</span>
+      <a class="pill" href="https://icore-multiomics-explorer.vercel.app/" target="_blank" rel="noopener">Live demo</a>
+      <label for="theme-toggle" class="theme-dot" title="Toggle light/dark mode"></label>
+      <details class="menu">
+        <summary>
+          <svg class="menu__icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="3" cy="3" r="2"/><circle cx="11" cy="3" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="11" cy="11" r="2"/></svg>
+          <span class="menu__label">Menu</span>
+        </summary>
+        <ul class="menu__list">
+          <li><a href="index.html">Radial orbit</a></li>
+          <li><a href="drops.html">Drops</a></li>
+          <li><a href="horizontals.html">Horizontals</a></li>
+          <li><a href="semicircle.html" aria-current="page">Semicircle</a></li>
+        </ul>
+      </details>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="hero__eyebrow">Product showcase</p>
+      <h1 class="hero__title">Thousands of apps shipped. Very few feel effortless.</h1>
+      <p class="hero__hint">Hover to pause</p>
+    </section>
+
+    <!-- 27 cards = 9 screens x 3. Keep the count in sync with --count. -->
+    <div class="arc" aria-hidden="true">
+      <div class="arc__ring">
+        <div class="arc-item" style="--i: 0;"><img src="images/01-cancer-types.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 1;"><img src="images/02-trending-news.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 2;"><img src="images/03-quick-tips.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 3;"><img src="images/04-quiz-setup.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 4;"><img src="images/05-quiz-question.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 5;"><img src="images/06-quiz-review.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 6;"><img src="images/07-quiz-history.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 7;"><img src="images/08-saved-articles.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 8;"><img src="images/09-notes.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 9;"><img src="images/01-cancer-types.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 10;"><img src="images/02-trending-news.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 11;"><img src="images/03-quick-tips.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 12;"><img src="images/04-quiz-setup.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 13;"><img src="images/05-quiz-question.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 14;"><img src="images/06-quiz-review.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 15;"><img src="images/07-quiz-history.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 16;"><img src="images/08-saved-articles.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 17;"><img src="images/09-notes.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 18;"><img src="images/01-cancer-types.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 19;"><img src="images/02-trending-news.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 20;"><img src="images/03-quick-tips.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 21;"><img src="images/04-quiz-setup.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 22;"><img src="images/05-quiz-question.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 23;"><img src="images/06-quiz-review.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 24;"><img src="images/07-quiz-history.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 25;"><img src="images/08-saved-articles.png" alt="" loading="eager" draggable="false" /></div>
+        <div class="arc-item" style="--i: 26;"><img src="images/09-notes.png" alt="" loading="eager" draggable="false" /></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
