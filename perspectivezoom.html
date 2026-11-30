@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en-GB" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Srikanandiraju — Perspective Zoom</title>
+  <meta name="description" content="Srikanandiraju — Interactive 3D perspective grid with glossy floor reflections and scroll-to-zoom camera." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --floor-sheen: radial-gradient(ellipse 68% 42% at 50% 62%, rgba(56, 189, 248, 0.16) 0%, rgba(14, 165, 233, 0.06) 45%, transparent 74%);
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.12);
+      --header-bg: rgba(0, 0, 0, 0.72);
+      --toggle-bg: rgba(20, 24, 34, 0.85);
+      --toggle-border: rgba(255, 255, 255, 0.16);
+      --toggle-track: #27272a;
+      --toggle-thumb: #ffffff;
+      color-scheme: dark;
+    }
+
+    body:has(#theme-toggle:checked) {
+      --bg: #e9eef4;
+      --floor-sheen: radial-gradient(ellipse 68% 42% at 50% 62%, rgba(56, 189, 248, 0.2) 0%, rgba(99, 102, 241, 0.08) 45%, transparent 74%);
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.1);
+      --header-bg: rgba(233, 238, 244, 0.78);
+      --toggle-bg: rgba(255, 255, 255, 0.85);
+      --toggle-border: rgba(0, 0, 0, 0.12);
+      --toggle-track: #e4e4e7;
+      --toggle-thumb: #ffffff;
+      color-scheme: light;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .toggle-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Minimal Top Bar */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .top-bar__left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .top-bar__back {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .top-bar__back:hover { color: var(--ink); }
+
+    .top-bar__title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .top-bar__right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--toggle-bg);
+      color: var(--ink);
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-btn:hover { border-color: var(--muted); }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px 5px 10px;
+      border-radius: 9999px;
+      background: var(--toggle-bg);
+      border: 1px solid var(--toggle-border);
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .theme-toggle__icon { width: 15px; height: 15px; display: block; }
+    .theme-toggle__icon--sun { display: block; }
+    .theme-toggle__icon--moon { display: none; }
+    body:has(#theme-toggle:checked) .theme-toggle__icon--sun { display: none; }
+    body:has(#theme-toggle:checked) .theme-toggle__icon--moon { display: block; }
+
+    .theme-toggle__track {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      border-radius: 9999px;
+      background: var(--toggle-track);
+    }
+
+    .theme-toggle__thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--toggle-thumb);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transform: translateX(14px);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    body:has(#theme-toggle:checked) .theme-toggle__thumb {
+      transform: translateX(0);
+    }
+
+    /* =========================================================
+       3D PERSPECTIVE GRID & GLOSSY FLOOR REFLECTION
+       ========================================================= */
+    .stage {
+      position: fixed;
+      inset: 0;
+      background: var(--floor-sheen), var(--bg);
+      overflow: hidden;
+    }
+
+    .zoom-viewport {
+      position: absolute;
+      inset: 0;
+      perspective: 720px;
+      perspective-origin: 50% 34%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .zoom-viewport:active {
+      cursor: grabbing;
+    }
+
+    .zoom-world {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .grid-tile {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 128px;
+      margin-left: -64px;
+      margin-top: -86px;
+      transform-style: preserve-3d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      will-change: transform, opacity;
+    }
+
+    .grid-tile__card {
+      position: relative;
+      width: 128px;
+      height: 146px;
+      border-radius: 26px;
+      background: #14171f;
+      border: 3px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        0 18px 40px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .grid-tile:hover .grid-tile__card {
+      border-color: rgba(56, 189, 248, 0.7);
+      transform: translateY(-4px);
+    }
+
+    .grid-tile__card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* Glossy floor reflection directly below each tile (scales & moves in 3D with the tile) */
+    .grid-tile__mirror {
+      width: 128px;
+      height: 124px;
+      margin-top: 8px;
+      border-radius: 26px;
+      overflow: hidden;
+      transform: scaleY(-1);
+      opacity: 0.46;
+      filter: blur(2.4px);
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(180deg, transparent 22%, rgba(0, 0, 0, 0.82) 100%);
+      mask-image: linear-gradient(180deg, transparent 22%, rgba(0, 0, 0, 0.82) 100%);
+    }
+
+    .grid-tile__mirror img {
+      display: block;
+      width: 100%;
+      height: 146px;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* Bottom HUD */
+    .hud-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 20px;
+      z-index: 20;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <input type="checkbox" id="theme-toggle" class="toggle-input" aria-label="Toggle dark and light mode" />
+
+  <header class="top-bar">
+    <div class="top-bar__left">
+      <a href="index.html" class="top-bar__back">← Demos</a>
+      <span class="top-bar__title">Perspective Zoom</span>
+    </div>
+    <div class="top-bar__right">
+      <button type="button" class="nav-btn" id="btn-out" aria-label="Zoom out">−</button>
+      <button type="button" class="nav-btn" id="btn-in" aria-label="Zoom in">+</button>
+      <label for="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
+        <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+        <span class="theme-toggle__track" aria-hidden="true">
+          <span class="theme-toggle__thumb"></span>
+        </span>
+      </label>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="zoom-viewport" id="zoom-viewport">
+      <div class="zoom-world" id="zoom-world"></div>
+    </div>
+  </main>
+
+  <footer class="hud-bottom">
+    <span class="hud-meta" id="hud-depth">ROW 01 / 04 · ZOOM 100%</span>
+    <span class="hud-meta">Scroll in / out to zoom · Move pointer for 3D perspective</span>
+  </footer>
+
+  <script>
+    const IMAGES = [
+      "images/01-cancer-types.png",
+      "images/02-trending-news.png",
+      "images/03-quick-tips.png",
+      "images/04-quiz-setup.png",
+      "images/05-quiz-question.png",
+      "images/06-quiz-review.png",
+      "images/07-quiz-history.png",
+      "images/08-saved-articles.png",
+      "images/09-notes.png"
+    ];
+
+    const COLS = 6;
+    const ROWS = 4;
+    const COL_GAP = 166;
+    const ROW_GAP_Z = 290;
+    const MAX_Z = (ROWS - 1) * ROW_GAP_Z + 120;
+
+    const viewport = document.getElementById("zoom-viewport");
+    const world = document.getElementById("zoom-world");
+    const hudDepth = document.getElementById("hud-depth");
+    const btnIn = document.getElementById("btn-in");
+    const btnOut = document.getElementById("btn-out");
+
+    const tiles = [];
+
+    // Build 6x4 = 24 perspective tiles with synced glossy floor reflections
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const idx = (r * COLS + c) % IMAGES.length;
+        const src = IMAGES[idx];
+        const x = (c - (COLS - 1) / 2) * COL_GAP;
+        const baseZ = -r * ROW_GAP_Z;
+
+        const tile = document.createElement("div");
+        tile.className = "grid-tile";
+        tile.innerHTML = `
+          <div class="grid-tile__card"><img src="${src}" alt="" draggable="false" /></div>
+          <div class="grid-tile__mirror" aria-hidden="true"><img src="${src}" alt="" draggable="false" /></div>
+        `;
+        world.appendChild(tile);
+
+        tiles.push({ el: tile, x, baseZ, row: r });
+      }
+    }
+
+    const cam = {
+      z: 60,
+      rotX: 0,
+      rotY: 0,
+      perspX: 50,
+      perspY: 34
+    };
+
+    let targetZ = 60;
+
+    function render() {
+      // Shift horizon & 3D perspective slightly as camera zooms in/out
+      viewport.style.perspectiveOrigin = `${cam.perspX.toFixed(1)}% ${cam.perspY.toFixed(1)}%`;
+      world.style.transform = `translate3d(0, 62px, 0) rotateX(${cam.rotX.toFixed(2)}deg) rotateY(${cam.rotY.toFixed(2)}deg)`;
+
+      for (let i = 0; i < tiles.length; i++) {
+        const t = tiles[i];
+        const relZ = t.baseZ + cam.z;
+
+        // Smooth depth fade: fades out behind camera (> +180) and into the far dark horizon (< -650)
+        let opacity = 1;
+        if (relZ > 160) {
+          opacity = Math.max(0, 1 - (relZ - 160) / 180);
+        } else if (relZ < -320) {
+          opacity = Math.max(0.08, 1 - (-320 - relZ) / 760);
+        }
+
+        t.el.style.transform = `translate3d(${t.x}px, 0px, ${relZ.toFixed(1)}px)`;
+        t.el.style.opacity = opacity.toFixed(3);
+        t.el.style.pointerEvents = opacity > 0.18 ? "auto" : "none";
+      }
+
+      const activeRow = Math.min(ROWS, Math.max(1, Math.round(cam.z / ROW_GAP_Z) + 1));
+      const zoomPct = Math.round(100 + (cam.z / ROW_GAP_Z) * 45);
+      hudDepth.textContent = `ROW 0${activeRow} / 0${ROWS} · ZOOM ${zoomPct}%`;
+    }
+
+    function zoomTo(z) {
+      targetZ = Math.max(-180, Math.min(MAX_Z, z));
+      gsap.to(cam, {
+        z: targetZ,
+        duration: 0.7,
+        ease: "power3.out",
+        overwrite: "auto",
+        onUpdate: render
+      });
+    }
+
+    // Scroll in (down) to zoom into deeper rows; scroll out (up) to zoom back out
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      zoomTo(targetZ + delta * 1.15);
+    }, { passive: false });
+
+    // Drag up/down to zoom in/out
+    let dragging = false;
+    let startY = 0;
+    let startZ = 0;
+    let moved = false;
+
+    viewport.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      moved = false;
+      startY = e.clientY;
+      startZ = cam.z;
+      gsap.killTweensOf(cam);
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+
+      gsap.to(cam, {
+        rotY: nx * 6,
+        rotX: -ny * 4,
+        perspX: 50 + nx * 6,
+        perspY: 34 + ny * 5,
+        duration: 0.6,
+        ease: "power2.out",
+        overwrite: false,
+        onUpdate: render
+      });
+
+      if (!dragging) return;
+      const dy = e.clientY - startY;
+      if (Math.abs(dy) > 4) moved = true;
+      targetZ = Math.max(-180, Math.min(MAX_Z, startZ - dy * 1.8));
+      cam.z = targetZ;
+      render();
+    });
+
+    window.addEventListener("pointerup", () => {
+      dragging = false;
+    });
+
+    // Click any tile to zoom directly to its row
+    tiles.forEach((t) => {
+      t.el.addEventListener("click", () => {
+        if (moved) return;
+        zoomTo(t.row * ROW_GAP_Z + 60);
+      });
+    });
+
+    btnIn.addEventListener("click", () => zoomTo(targetZ + ROW_GAP_Z));
+    btnOut.addEventListener("click", () => zoomTo(targetZ - ROW_GAP_Z));
+
+    render();
+  </script>
+</body>
+</html>
