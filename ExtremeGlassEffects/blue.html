@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixelForge Glass Hero</title>
+  <meta name="description" content="Frosted-glass hero over a moonlit winter bokeh scene." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ------------------------------------------------------------------
+       Design is authored on a 1200 x 674 reference frame.
+       1rem = 16px at 1200px wide; the whole stage scales to fit the
+       viewport (width AND height) so proportions match the reference.
+       ------------------------------------------------------------------ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #eaf2ff;
+      --ink-soft: rgba(214, 228, 255, 0.78);
+      --ink-mute: rgba(186, 206, 245, 0.55);
+      --navy-0: #020817;
+      --navy-1: #051436;
+      --cyan: #5cd0ff;
+      --blue: #3f86ff;
+      --violet: #a993ff;
+      --glass-rim: rgba(170, 210, 255, 0.30);
+      --mx: 70%;
+      --my: 0%;
+    }
+
+    html {
+      overflow-x: clip;
+      font-size: min(calc(100vw / 75), calc(100vh / 42.125));
+      background: var(--navy-0);
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--navy-0);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    svg { display: block; }
+
+    /* ---------------- Scene ---------------- */
+    #scene, #particles {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #particles { z-index: 1; }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(120% 90% at 60% 50%, transparent 55%, rgba(1, 5, 18, 0.55) 100%),
+        linear-gradient(180deg, rgba(2, 8, 24, 0.35) 0%, transparent 18%, transparent 80%, rgba(2, 8, 24, 0.35) 100%);
+    }
+
+    /* ---------------- Stage ---------------- */
+    .stage {
+      position: relative;
+      z-index: 3;
+      width: 75rem;
+      height: 42.125rem;
+      margin: 0 auto;
+      top: max(0px, calc((100vh - 42.125rem) / 2));
+    }
+
+    /* ---------------- Nav ---------------- */
+    .nav {
+      position: absolute;
+      left: 4.5rem;
+      right: 4.5rem;
+      top: 1.375rem;
+      height: 2.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-family: 'Manrope', sans-serif;
+      font-weight: 600;
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
+      color: #f2f7ff;
+    }
+    .brand__mark { width: 1.6rem; height: 1.6rem; filter: drop-shadow(0 0 0.5rem rgba(80, 170, 255, 0.55)); }
+
+    .nav__links {
+      position: absolute;
+      left: 18.1rem;
+      display: flex;
+      gap: 3.65rem;
+      list-style: none;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: rgba(214, 228, 255, 0.82);
+    }
+    .nav__links a { position: relative; transition: color .25s; }
+    .nav__links a:hover { color: #fff; }
+    .nav__links a.is-active { color: #fff; }
+    .nav__links a.is-active::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -0.55rem;
+      width: 1.9rem;
+      height: 0.125rem;
+      transform: translateX(-50%);
+      border-radius: 1rem;
+      background: linear-gradient(90deg, transparent, #6fd6ff 30%, #6fd6ff 70%, transparent);
+      box-shadow: 0 0 0.5rem #4cc4ff, 0 0 1rem rgba(76, 196, 255, 0.6);
+    }
+
+    .nav__cta {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      height: 2.3rem;
+      padding: 0 1.15rem;
+      border-radius: 2rem;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: #eaf4ff;
+      background:
+        linear-gradient(180deg, rgba(120, 190, 255, 0.28), rgba(50, 110, 230, 0.22));
+      border: 1px solid rgba(140, 205, 255, 0.55);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.4),
+        inset 0 -0.4rem 0.8rem rgba(40, 110, 255, 0.25),
+        0 0 0.9rem rgba(70, 160, 255, 0.45),
+        0 0 2.2rem rgba(60, 140, 255, 0.25);
+      -webkit-backdrop-filter: blur(10px) saturate(140%);
+      backdrop-filter: blur(10px) saturate(140%);
+      transition: box-shadow .3s, transform .3s;
+    }
+    .nav__cta:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 1.2rem rgba(90,180,255,.7), 0 0 2.8rem rgba(60,140,255,.35); }
+    .nav__cta svg { width: 0.95rem; height: 0.95rem; }
+
+    /* ---------------- Glass card ---------------- */
+    .glass {
+      position: absolute;
+      left: 4.1875rem;
+      top: 8.125rem;
+      width: 35.125rem;
+      height: 24.6875rem;
+      border-radius: 1.5rem;
+      padding: 2.15rem 2.3rem 0;
+      isolation: isolate;
+      background:
+        linear-gradient(160deg,
+          rgba(140, 185, 255, 0.13) 0%,
+          rgba(80, 125, 220, 0.06) 35%,
+          rgba(30, 60, 140, 0.05) 65%,
+          rgba(60, 105, 210, 0.09) 100%);
+      -webkit-backdrop-filter: blur(18px) saturate(115%);
+      backdrop-filter: blur(18px) saturate(115%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        inset 1px 0 0 rgba(200, 225, 255, 0.16),
+        inset -1px 0 0 rgba(170, 210, 255, 0.12),
+        inset 0 -1px 0 rgba(150, 200, 255, 0.22),
+        inset 0 0 3rem rgba(120, 170, 255, 0.10),
+        inset 0 -4rem 5rem -3rem rgba(80, 140, 255, 0.12),
+        0 1.8rem 4rem rgba(0, 6, 30, 0.55),
+        0 0 3rem rgba(50, 130, 255, 0.14);
+    }
+
+    /* rim light: gradient border masked to a 1.5px ring */
+    .glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.5px;
+      background:
+        radial-gradient(18rem 6rem at 74% 0%, rgba(255, 255, 255, 1), rgba(190, 225, 255, 0.55) 35%, transparent 70%),
+        radial-gradient(10rem 14rem at 100% 8%, rgba(200, 230, 255, 0.85), transparent 70%),
+        radial-gradient(12rem 12rem at 0% 0%, rgba(190, 220, 255, 0.7), transparent 70%),
+        radial-gradient(14rem 8rem at 0% 100%, rgba(150, 200, 255, 0.45), transparent 70%),
+        linear-gradient(180deg, rgba(180, 215, 255, 0.40), rgba(120, 170, 255, 0.16) 55%, rgba(140, 190, 255, 0.30));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* inner sheen + cursor glare */
+    .glass::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(22rem 9rem at 74% -2%, rgba(170, 215, 255, 0.22), transparent 70%),
+        linear-gradient(115deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 28%, transparent 42%),
+        radial-gradient(16rem 16rem at var(--mx) var(--my), rgba(160, 205, 255, 0.10), transparent 70%);
+    }
+
+    /* top-edge lens flare */
+    .flare {
+      position: absolute;
+      left: 74%;
+      top: 0;
+      width: 0;
+      height: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .flare span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; }
+    .flare .core {
+      width: 0.6rem; height: 0.35rem;
+      background: #fff;
+      box-shadow: 0 0 0.4rem 0.15rem #fff, 0 0 1.2rem 0.4rem rgba(170, 220, 255, 0.9);
+    }
+    .flare .halo {
+      width: 9rem; height: 2.6rem;
+      background: radial-gradient(closest-side, rgba(200, 235, 255, 0.55), rgba(120, 190, 255, 0.18) 55%, transparent);
+    }
+    .flare .streak {
+      width: 26rem; height: 0.14rem; border-radius: 1rem;
+      background: linear-gradient(90deg, transparent, rgba(160, 210, 255, 0.35) 25%, #fff 50%, rgba(160, 210, 255, 0.35) 75%, transparent);
+      filter: blur(0.4px);
+    }
+    .flare .ray {
+      width: 0.1rem; height: 3.4rem; border-radius: 1rem;
+      background: linear-gradient(180deg, transparent, rgba(220, 240, 255, 0.85) 50%, transparent);
+      opacity: 0.55;
+    }
+    .flare .spill {
+      top: 2.6rem;
+      width: 16rem; height: 5.5rem;
+      background: radial-gradient(closest-side, rgba(150, 205, 255, 0.10), transparent);
+    }
+
+    .kicker {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.62rem;
+      font-weight: 500;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: rgba(196, 216, 250, 0.72);
+    }
+    .kicker::after { content: ""; width: 1.7rem; height: 1px; background: rgba(196, 216, 250, 0.55); }
+
+    .title {
+      margin-top: 0.85rem;
+      font-family: 'Manrope', sans-serif;
+      font-weight: 600;
+      font-size: 3.45rem;
+      line-height: 1.04;
+      letter-spacing: -0.025em;
+      color: #f6f9ff;
+      text-shadow: 0 0 1.5rem rgba(150, 200, 255, 0.18);
+    }
+    .title .grad {
+      display: inline-block;
+      background: linear-gradient(90deg, #6fdcff 0%, #4fb5ff 28%, #4b95ff 52%, #6d8dff 74%, #a596ff 92%, #c4a4ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: none;
+      filter: drop-shadow(0 0 0.9rem rgba(80, 160, 255, 0.35));
+      padding-right: 0.05em;
+    }
+
+    .lede {
+      margin-top: 0.95rem;
+      max-width: 23.5rem;
+      font-size: 0.86rem;
+      line-height: 1.42;
+      color: var(--ink-soft);
+    }
+
+    .actions {
+      margin-top: 1.6rem;
+      display: flex;
+      align-items: center;
+      gap: 1.35rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      height: 2.7rem;
+      padding: 0 1.3rem;
+      border-radius: 2rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #fff;
+      background: linear-gradient(90deg, #58beff 0%, #4a95ff 45%, #5a6dff 80%, #6d62ff 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -0.6rem 1rem rgba(60, 40, 220, 0.25),
+        0 0.5rem 1.6rem rgba(70, 130, 255, 0.55),
+        0 0 2.4rem rgba(80, 150, 255, 0.3);
+      transition: transform .3s, box-shadow .3s;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 0.7rem 2rem rgba(70,130,255,.7), 0 0 3rem rgba(80,150,255,.45); }
+    .btn svg { width: 1rem; height: 1rem; }
+
+    .play {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: #e8f1ff;
+    }
+    .play__ring {
+      display: grid;
+      place-items: center;
+      width: 2.65rem;
+      height: 2.65rem;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 25%, rgba(140, 190, 255, 0.22), rgba(20, 50, 120, 0.28));
+      border: 1px solid rgba(170, 210, 255, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 1rem rgba(70, 150, 255, 0.25);
+      transition: box-shadow .3s;
+    }
+    .play:hover .play__ring { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 1.4rem rgba(90,170,255,.55); }
+    .play__ring svg { width: 0.95rem; height: 0.95rem; margin-left: 0.12rem; }
+
+    .features {
+      margin-top: 2.15rem;
+      display: flex;
+      gap: 1.15rem;
+    }
+    .feat { display: flex; align-items: center; gap: 0.55rem; }
+    .feat:nth-child(1) { width: 7.85rem; }
+    .feat:nth-child(2) { width: 8.5rem; }
+    .feat:nth-child(3) { width: 7rem; }
+    .feat__icon {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: 50%;
+      color: #8fd0ff;
+      background: radial-gradient(circle at 35% 25%, rgba(130, 185, 255, 0.20), rgba(30, 70, 160, 0.20));
+      border: 1px solid rgba(150, 200, 255, 0.40);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0.7rem rgba(70, 150, 255, 0.25);
+    }
+    .feat__icon svg { width: 0.85rem; height: 0.85rem; }
+    .feat__t { font-size: 0.6rem; font-weight: 500; color: #eaf2ff; white-space: nowrap; }
+    .feat__s { margin-top: 0.12rem; font-size: 0.47rem; color: var(--ink-mute); white-space: nowrap; }
+
+    /* ---------------- Callout ---------------- */
+    .callout {
+      position: absolute;
+      left: 60.8rem;
+      top: 9.1rem;
+      width: 9.75rem;
+      height: 3.15rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0 0.85rem;
+      border-radius: 0.7rem;
+      background: linear-gradient(160deg, rgba(140, 190, 255, 0.16), rgba(60, 110, 220, 0.09));
+      border: 1px solid rgba(160, 205, 255, 0.32);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0.8rem 2rem rgba(0, 8, 35, 0.35), 0 0 1.4rem rgba(60, 140, 255, 0.12);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      backdrop-filter: blur(12px) saturate(140%);
+      animation: bob 6s ease-in-out infinite;
+    }
+    .callout__icon {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 1.95rem;
+      height: 1.95rem;
+      border-radius: 50%;
+      color: #d8ecff;
+      border: 1px solid rgba(180, 215, 255, 0.5);
+      background: radial-gradient(circle at 35% 25%, rgba(150, 200, 255, 0.25), rgba(30, 70, 160, 0.2));
+      box-shadow: 0 0 0.8rem rgba(90, 170, 255, 0.35);
+    }
+    .callout__icon svg { width: 0.9rem; height: 0.9rem; }
+    .callout__txt { font-size: 0.58rem; line-height: 1.4; color: rgba(222, 234, 255, 0.85); }
+
+    .connector {
+      position: absolute;
+      left: 57.6rem;
+      top: 10.6rem;
+      width: 3.4rem;
+      height: 3.4rem;
+      overflow: visible;
+      animation: bob 6s ease-in-out infinite;
+    }
+
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.3rem); } }
+
+    /* ---------------- Side actions ---------------- */
+    .side {
+      position: absolute;
+      left: 68.2rem;
+      top: 21.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .side::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: -1.5rem;
+      bottom: -1.5rem;
+      width: 1px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, transparent, rgba(170, 210, 255, 0.25) 20%, rgba(170, 210, 255, 0.25) 80%, transparent);
+      z-index: -1;
+    }
+    .side a {
+      display: grid;
+      place-items: center;
+      width: 2.3rem;
+      height: 2.3rem;
+      border-radius: 50%;
+      color: #e5f0ff;
+      background: radial-gradient(circle at 35% 25%, rgba(150, 200, 255, 0.20), rgba(25, 60, 140, 0.30));
+      border: 1px solid rgba(170, 210, 255, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0.4rem 1rem rgba(0, 10, 40, 0.35);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      transition: box-shadow .3s, transform .3s;
+    }
+    .side a:hover { transform: scale(1.07); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 1rem rgba(90,170,255,.5); }
+    .side svg { width: 0.95rem; height: 0.95rem; }
+
+    /* ---------------- Footer row ---------------- */
+    .scroll {
+      position: absolute;
+      left: 4.5rem;
+      top: 36.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.62rem;
+      color: rgba(214, 228, 255, 0.8);
+    }
+    .scroll::after { content: ""; width: 1.5rem; height: 1px; background: rgba(214, 228, 255, 0.45); }
+    .mouse {
+      position: relative;
+      width: 1.2rem;
+      height: 1.95rem;
+      border-radius: 1rem;
+      border: 1.5px solid rgba(220, 234, 255, 0.85);
+    }
+    .mouse::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0.35rem;
+      width: 2px;
+      height: 0.35rem;
+      border-radius: 2px;
+      background: #fff;
+      transform: translateX(-50%);
+      animation: wheel 1.8s ease-in-out infinite;
+    }
+    @keyframes wheel { 0% { opacity: 0; transform: translate(-50%, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 0.45rem); } }
+
+    .tagline {
+      position: absolute;
+      right: 4.5rem;
+      top: 37.55rem;
+      font-size: 0.56rem;
+      font-weight: 500;
+      letter-spacing: 0.28em;
+      color: rgba(200, 218, 250, 0.72);
+      text-transform: uppercase;
+    }
+    .tagline i { font-style: normal; margin: 0 0.55em; color: rgba(200, 218, 250, 0.45); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .callout, .connector, .mouse::after { animation: none; }
+    }
+
+    /* ---------------- Small screens: stacked flow ---------------- */
+    @media (max-width: 860px) {
+      html { font-size: 16px; }
+      .stage { width: auto; height: auto; top: 0; padding: 1.25rem 1rem 2.5rem; }
+      .nav { position: relative; left: 0; right: 0; top: 0; }
+      .nav__links { display: none; }
+      .glass {
+        position: relative; left: 0; top: 0;
+        width: 100%; height: auto;
+        margin-top: 2.5rem;
+        padding: 1.75rem 1.4rem 1.6rem;
+      }
+      .title { font-size: clamp(2.1rem, 9vw, 3rem); }
+      .actions { flex-wrap: wrap; gap: 1rem; }
+      .features { flex-wrap: wrap; gap: 1rem 1.25rem; margin-top: 1.75rem; }
+      .feat, .feat:nth-child(n) { width: calc(50% - 0.65rem); }
+      .feat__t, .feat__s { white-space: normal; }
+      .feat__t { font-size: 0.75rem; }
+      .feat__s { font-size: 0.65rem; }
+      .callout, .connector, .side { display: none; }
+      .flare .streak { width: 70vw; }
+      .scroll, .tagline { position: static; margin-top: 2rem; }
+      .tagline { margin-top: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="stage" id="stage">
+    <header class="nav">
+      <a class="brand" href="../index.html" aria-label="PixelForge home">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <linearGradient id="bm1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#8be3ff" />
+              <stop offset="0.55" stop-color="#3d8bff" />
+              <stop offset="1" stop-color="#2a55e6" />
+            </linearGradient>
+            <linearGradient id="bm2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffffff" stop-opacity="0.85" />
+              <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M9 3h9a11 11 0 0 1 0 22h-3v4H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="url(#bm1)" />
+          <path d="M15 9h3a5 5 0 0 1 0 10h-3z" fill="#0b2a6b" opacity="0.55" />
+          <path d="M9 4.5h8.5c3 0 5.6 1.5 7.2 3.8C20 7 14 7.5 7.5 11V6a1.5 1.5 0 0 1 1.5-1.5z" fill="url(#bm2)" opacity="0.7" />
+        </svg>
+        PixelForge
+      </a>
+      <ul class="nav__links">
+        <li><a href="#" class="is-active">Home</a></li>
+        <li><a href="#">About</a></li>
+        <li><a href="#">Services</a></li>
+        <li><a href="#">Portfolio</a></li>
+        <li><a href="#">Blog</a></li>
+        <li><a href="#">Contact</a></li>
+      </ul>
+      <a href="#" class="nav__cta">Get Started
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </a>
+    </header>
+
+    <main class="glass" id="glass">
+      <div class="flare" aria-hidden="true">
+        <span class="spill"></span>
+        <span class="halo"></span>
+        <span class="streak"></span>
+        <span class="ray"></span>
+        <span class="core"></span>
+      </div>
+
+      <div class="kicker">Creative Digital Solutions</div>
+      <h1 class="title">Ideas to<br /><span class="grad">Beautiful Websites</span></h1>
+      <p class="lede">We design and build modern, fast and responsive websites that help brands grow, engage users and create lasting impressions.</p>
+
+      <div class="actions">
+        <a href="#" class="btn">Explore Our Work
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </a>
+        <a href="#" class="play">
+          <span class="play__ring">
+            <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
+          </span>
+          Watch Showreel
+        </a>
+      </div>
+
+      <div class="features">
+        <div class="feat">
+          <span class="feat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /><path d="M3 9V5a2 2 0 0 1 2-2h4" /></svg></span>
+          <div><div class="feat__t">UI/UX Design</div><div class="feat__s">Modern &amp; Creative</div></div>
+        </div>
+        <div class="feat">
+          <span class="feat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="M10 9l-2 2 2 2M14 9l2 2-2 2" /><path d="M8 21h8" /></svg></span>
+          <div><div class="feat__t">Web Development</div><div class="feat__s">Fast &amp; Scalable</div></div>
+        </div>
+        <div class="feat">
+          <span class="feat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L10 19H5v-5z" /><path d="M12.5 6.5l5 5" /><circle cx="6.5" cy="6.5" r="2.5" /></svg></span>
+          <div><div class="feat__t">Branding</div><div class="feat__s">Unique Identity</div></div>
+        </div>
+        <div class="feat">
+          <span class="feat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /><path d="M19 20a3 3 0 0 1-3 2h-2" /></svg></span>
+          <div><div class="feat__t">24/7 Support</div><div class="feat__s">Always Here</div></div>
+        </div>
+      </div>
+    </main>
+
+    <svg class="connector" viewBox="0 0 54 54" aria-hidden="true">
+      <path d="M51 6 L8 4 L44 46" fill="none" stroke="rgba(170,210,255,0.45)" stroke-width="1" stroke-dasharray="2 3" />
+      <circle cx="8" cy="4" r="2" fill="#bfe3ff" />
+      <circle cx="44" cy="46" r="2.2" fill="#bfe3ff" />
+      <circle cx="44" cy="46" r="5" fill="rgba(140,200,255,0.25)" />
+    </svg>
+    <div class="callout">
+      <span class="callout__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg></span>
+      <span class="callout__txt">Great Ideas<br />Build Great Brands</span>
+    </div>
+
+    <nav class="side" aria-label="Quick actions">
+      <a href="#" aria-label="Like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.2 4 4 7.3 4c2 0 3.6 1.1 4.7 2.7C13.1 5.1 14.7 4 16.7 4 20 4 22.4 7.2 21.2 10.7 19.5 15.4 12 20 12 20z" /></svg></a>
+      <a href="#" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="18" cy="5" r="2.6" /><circle cx="6" cy="12" r="2.6" /><circle cx="18" cy="19" r="2.6" /><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4" /></svg></a>
+      <a href="#" aria-label="Save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg></a>
+    </nav>
+
+    <div class="scroll"><span class="mouse" aria-hidden="true"></span>Scroll to explore</div>
+    <div class="tagline">Simple<i>/</i>Creative<i>/</i>Impactful</div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+    const W = 1200, H = 674;                      // reference frame
+    const scene = document.getElementById('scene');
+    const parts = document.getElementById('particles');
+    const stage = document.getElementById('stage');
+    const sctx = scene.getContext('2d');
+    const pctx = parts.getContext('2d');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let map = { s: 1, ox: 0, oy: 0 }, vw = 0, vh = 0, dpr = 1;
+
+    // deterministic RNG so the scene is identical each load
+    function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+
+    function offscreen(w, h) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+      return c;
+    }
+
+    // soft circle (bokeh / glow)
+    function blob(ctx, x, y, r, rgb, a, hard = 0.0) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${rgb},${a})`);
+      g.addColorStop(Math.max(0.01, hard), `rgba(${rgb},${a * 0.9})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // out-of-focus disc: flat body, slightly brighter rim
+    function disc(ctx, x, y, r, rgb, a) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${rgb},${a * 0.75})`);
+      g.addColorStop(0.78, `rgba(${rgb},${a * 0.85})`);
+      g.addColorStop(0.92, `rgba(${rgb},${a})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // draw fn into a downscaled layer then upscale = cheap, cross-browser gaussian-ish blur
+    function blurred(target, factor, drawFn) {
+      const w = vw / factor, h = vh / factor;
+      const c = offscreen(w, h), x = c.getContext('2d');
+      x.setTransform(map.s / factor, 0, 0, map.s / factor, map.ox / factor, map.oy / factor);
+      drawFn(x);
+      // second pass halves again for smoother falloff
+      const c2 = offscreen(w / 2, h / 2), x2 = c2.getContext('2d');
+      x2.imageSmoothingQuality = 'high';
+      x2.drawImage(c, 0, 0, c2.width, c2.height);
+      target.save();
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.imageSmoothingEnabled = true;
+      target.imageSmoothingQuality = 'high';
+      target.drawImage(c2, 0, 0, scene.width, scene.height);
+      target.restore();
+    }
+
+    // a fuzzy frosted foliage clump: many overlapping pale blobs
+    function clump(ctx, cx, cy, rx, ry, n, rgb, a, seed) {
+      const r = rng(seed);
+      for (let i = 0; i < n; i++) {
+        const ang = r() * Math.PI * 2, d = Math.sqrt(r());
+        const x = cx + Math.cos(ang) * rx * d, y = cy + Math.sin(ang) * ry * d;
+        blob(ctx, x, y, 10 + r() * 34, rgb, a * (0.4 + r() * 0.6));
+      }
+    }
+
+    // leaf shape (pointed ellipse), frosted
+    function leaf(ctx, x, y, len, wid, rot, fill, frost) {
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.5, -wid, len, 0);
+      ctx.quadraticCurveTo(len * 0.5, wid, 0, 0);
+      const g = ctx.createLinearGradient(0, -wid, 0, wid);
+      g.addColorStop(0, frost); g.addColorStop(0.45, fill); g.addColorStop(1, fill);
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(210,235,255,0.35)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(len * 0.05, 0); ctx.lineTo(len * 0.9, 0); ctx.stroke();
+      ctx.restore();
+    }
+
+    // centripetal-ish smooth path through points
+    function curve(pts) {
+      const p = new Path2D(); p.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+        p.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+      }
+      const l = pts[pts.length - 1]; p.lineTo(l[0], l[1]);
+      return p;
+    }
+
+    // sample a polyline spine for thickness-varying branch
+    function sampleSpine(pts, steps) {
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        for (let t = 0; t < steps; t++) {
+          const u = t / steps, a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
+          // catmull-rom
+          const u2 = u * u, u3 = u2 * u;
+          const f = (p0, p1, p2, p3) => 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+          out.push([f(a[0], b[0], c[0], d[0]), f(a[1], b[1], c[1], d[1])]);
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+
+    function branch(ctx, spine, w0, w1, seed, snowAmt) {
+      const pts = sampleSpine(spine, 18), r = rng(seed);
+      const n = pts.length, top = [], bot = [];
+      for (let i = 0; i < n; i++) {
+        const p = pts[i], q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+        let dx = q[0] - o[0], dy = q[1] - o[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+        const t = i / (n - 1);
+        const w = (w0 + (w1 - w0) * t) * (1 + Math.sin(i * 0.7) * 0.06 + (r() - 0.5) * 0.05);
+        top.push([p[0] + dy * w / 2, p[1] - dx * w / 2, w]);
+        bot.push([p[0] - dy * w / 2, p[1] + dx * w / 2, w]);
+      }
+      // bark body
+      const body = new Path2D();
+      body.moveTo(top[0][0], top[0][1]);
+      top.forEach(p => body.lineTo(p[0], p[1]));
+      for (let i = n - 1; i >= 0; i--) body.lineTo(bot[i][0], bot[i][1]);
+      body.closePath();
+      const bb = ctx.createLinearGradient(0, 380, 0, 640);
+      bb.addColorStop(0, '#1b2a4c'); bb.addColorStop(1, '#0a1328');
+      ctx.fillStyle = bb; ctx.fill(body);
+
+      // bark texture + blue rim light along the underside
+      ctx.save(); ctx.clip(body);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < n; i += 2) {
+        const a = top[i], b = bot[i];
+        ctx.strokeStyle = `rgba(${r() > 0.5 ? '120,160,230' : '5,10,25'},${0.12 + r() * 0.15})`;
+        ctx.lineWidth = 0.6 + r() * 1.2;
+        ctx.beginPath();
+        const s = r() * 0.6;
+        ctx.moveTo(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s);
+        ctx.lineTo(a[0] + (b[0] - a[0]) * (s + 0.3) + 6, a[1] + (b[1] - a[1]) * (s + 0.3));
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(90,150,255,0.45)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); bot.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] - 1) : ctx.moveTo(p[0], p[1] - 1)); ctx.stroke();
+      ctx.restore();
+
+      // snow: soft bank along the top edge + crisp crystals
+      if (snowAmt > 0) {
+        for (let i = 0; i < n; i++) {
+          const p = top[i], w = p[2];
+          const h = w * (0.35 + 0.25 * Math.sin(i * 0.31 + seed)) * snowAmt;
+          blob(ctx, p[0], p[1] - h * 0.15, h * 1.35, '200,224,255', 0.40);
+          blob(ctx, p[0], p[1] - h * 0.05, h * 0.8, '235,244,255', 0.38);
+        }
+        for (let i = 0; i < n; i++) {
+          const p = top[i], w = p[2];
+          const k = Math.round(w * 0.6 * snowAmt);
+          for (let j = 0; j < k; j++) {
+            const x = p[0] + (r() - 0.5) * 8, y = p[1] - r() * w * 0.32 * snowAmt + w * 0.12;
+            const s = 0.35 + r() * 0.9;
+            ctx.fillStyle = `rgba(${r() > 0.3 ? '235,245,255' : '150,200,255'},${0.45 + r() * 0.55})`;
+            ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        // frost fringe on the underside
+        for (let i = 0; i < n; i += 1) {
+          if (r() > 0.45) continue;
+          const p = bot[i];
+          ctx.fillStyle = `rgba(190,220,255,${0.25 + r() * 0.4})`;
+          ctx.beginPath(); ctx.arc(p[0] + (r() - 0.5) * 4, p[1] - r() * 3, 0.5 + r() * 1.1, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    function drawScene() {
+      const ctx = sctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, scene.width, scene.height);
+
+      // 1. base: deep navy with a moonlit cyan core right of centre
+      const base = ctx.createLinearGradient(0, 0, scene.width, scene.height);
+      base.addColorStop(0, '#04122f'); base.addColorStop(0.5, '#071d48'); base.addColorStop(1, '#030b20');
+      ctx.fillStyle = base; ctx.fillRect(0, 0, scene.width, scene.height);
+
+      const T = (c) => c.setTransform(map.s * dpr, 0, 0, map.s * dpr, map.ox * dpr, map.oy * dpr);
+
+      // 2. far atmosphere (heavily blurred)
+      blurred(ctx, 10, (c) => {
+        blob(c, 820, 330, 520, '30,100,220', 0.42);
+        blob(c, 780, 300, 300, '60,150,240', 0.25);
+        blob(c, 300, 300, 420, '20,70,180', 0.35);
+        blob(c, 1150, 120, 300, '50,140,240', 0.3);
+        blob(c, 1150, 600, 260, '20,70,190', 0.5);
+        blob(c, 100, 620, 300, '10,40,120', 0.6);
+        blob(c, 560, 60, 260, '10,40,120', 0.4);
+        blob(c, -40, 60, 260, '8,30,90', 0.7);
+      });
+
+      // 3. far bokeh discs (out of focus, layered)
+      blurred(ctx, 2.2, (c) => {
+        const r = rng(7);
+        for (let i = 0; i < 70; i++) {
+          const x = -100 + r() * 1400, y = -60 + r() * 800, rad = 14 + r() * 46;
+          disc(c, x, y, rad, r() > 0.5 ? '90,170,255' : '60,130,240', 0.06 + r() * 0.13);
+        }
+        // hero discs matching the reference composition
+        [[40, 150, 70, .22], [150, 60, 48, .18], [60, 380, 64, .2], [330, 90, 40, .12], [620, 70, 36, .16],
+         [690, 250, 44, .12], [1060, 80, 56, .2], [1175, 215, 46, .42], [1170, 70, 40, .22], [1185, 540, 50, .2],
+         [1090, 300, 30, .2], [930, 90, 30, .16], [520, 600, 40, .14], [860, 640, 46, .14]]
+          .forEach(([x, y, rad, a]) => disc(c, x, y, rad, '110,190,255', a));
+      });
+
+      // 4. blurred frosted foliage (background + mid-ground)
+      blurred(ctx, 6, (c) => {
+        clump(c, 40, 120, 120, 90, 40, '60,120,220', 0.35, 11);     // top-left leaves
+        clump(c, 170, 20, 110, 60, 26, '70,130,230', 0.30, 12);
+        clump(c, 1180, 160, 80, 140, 26, '80,150,240', 0.30, 13);   // right edge
+        clump(c, 30, 450, 90, 120, 34, '120,180,255', 0.40, 14);    // left frost
+        clump(c, 1160, 560, 90, 80, 24, '120,180,255', 0.35, 15);
+      });
+
+      // 5. moonlit core where the subject used to be (keeps the light balance)
+      T(ctx);
+      blob(ctx, 800, 340, 260, '80,170,255', 0.12);
+      blob(ctx, 790, 320, 120, '150,210,255', 0.06);
+
+      // 6. snowy branch (in focus), with a side twig
+      branch(ctx, [[400, 740], [500, 650], [610, 590], [760, 540], [890, 500], [1010, 462], [1120, 425], [1260, 382]], 44, 20, 3, 1);
+      branch(ctx, [[900, 505], [950, 535], [1010, 568], [1060, 590]], 12, 5, 5, 0.8);
+      branch(ctx, [[1135, 418], [1170, 395], [1215, 368]], 7, 3, 9, 0.7);
+      branch(ctx, [[1040, 452], [1085, 470], [1130, 482]], 6, 2.5, 21, 0.6);
+
+      // frosted leaves near the branch tips (right edge)
+      const lr = rng(31);
+      [[1150, 300, -2.6], [1170, 290, -2.1], [1185, 310, -2.9], [1140, 320, -3.0], [1195, 285, -1.8],
+       [1170, 470, 0.5], [1185, 500, 0.9], [1155, 505, 1.3], [1195, 530, 1.1]].forEach(([x, y, a]) => {
+        leaf(ctx, x, y, 38 + lr() * 18, 11 + lr() * 5, a, 'rgba(36,80,92,0.92)', 'rgba(225,242,255,0.95)');
+      });
+      // frost glints on leaves
+      for (let i = 0; i < 60; i++) {
+        ctx.fillStyle = `rgba(235,245,255,${0.4 + lr() * 0.6})`;
+        const zone = lr() > 0.5 ? [1120, 270] : [1140, 460];
+        ctx.beginPath(); ctx.arc(zone[0] + lr() * 80, zone[1] + lr() * 80, 0.5 + lr() * 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 7. near bokeh: bright, small, crisp-ish
+      blurred(ctx, 1.5, (c) => {
+        [[1015, 397, 12, .75], [1060, 335, 6, .5], [965, 300, 5, .45], [1000, 145, 9, .45], [905, 230, 5, .35],
+         [1110, 250, 7, .45], [640, 330, 8, .35], [700, 160, 6, .3], [950, 610, 9, .35]]
+          .forEach(([x, y, rad, a]) => { blob(c, x, y, rad * 2.4, '120,200,255', a * 0.35); blob(c, x, y, rad, '210,240,255', a, 0.4); });
+      });
+
+      // 8. foreground frost (very blurred, bright) along the bottom and lower-left
+      blurred(ctx, 8, (c) => {
+        clump(c, 60, 640, 200, 80, 60, '190,225,255', 0.75, 41);
+        clump(c, 330, 680, 170, 60, 46, '170,212,255', 0.6, 42);
+        clump(c, 620, 690, 160, 50, 34, '130,190,255', 0.45, 43);
+        clump(c, 20, 480, 80, 130, 36, '190,225,255', 0.6, 44);
+        clump(c, 1110, 690, 160, 60, 30, '140,195,255', 0.45, 45);
+        clump(c, 1230, 420, 60, 100, 20, '170,215,255', 0.4, 46);
+      });
+    }
+
+    // ---------- gentle snow particles ----------
+    let flakes = [];
+    function seedFlakes() {
+      const r = rng(99);
+      flakes = Array.from({ length: Math.round(Math.min(90, vw / 14)) }, () => ({
+        x: r() * vw, y: r() * vh, r: 0.4 + r() * 1.6, v: 0.15 + r() * 0.45, d: r() * Math.PI * 2, a: 0.25 + r() * 0.55
+      }));
+    }
+    function tick() {
+      pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      pctx.clearRect(0, 0, vw, vh);
+      for (const f of flakes) {
+        f.y += f.v; f.d += 0.01; f.x += Math.sin(f.d) * 0.25;
+        if (f.y > vh + 4) { f.y = -4; f.x = Math.random() * vw; }
+        pctx.fillStyle = `rgba(220,238,255,${f.a})`;
+        pctx.beginPath(); pctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); pctx.fill();
+      }
+      if (!reduced) requestAnimationFrame(tick);
+    }
+
+    function layout() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      vw = innerWidth; vh = innerHeight;
+      [scene, parts].forEach(c => { c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); });
+      if (vw > 860) {
+        // align scene to the stage frame so the branch sits where it does in the reference
+        const r = stage.getBoundingClientRect();
+        map = { s: r.width / W, ox: r.left, oy: r.top };
+      } else {
+        const s = Math.max(vw / W, vh / H) * 1.05;
+        map = { s, ox: vw - W * s * 0.98, oy: vh - H * s + vh * 0.18 };
+      }
+      drawScene();
+      seedFlakes();
+    }
+
+    let rt;
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+    layout();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+    tick();
+
+    // cursor-tracked glare on the glass
+    const glass = document.getElementById('glass');
+    glass.addEventListener('pointermove', (e) => {
+      const b = glass.getBoundingClientRect();
+      glass.style.setProperty('--mx', ((e.clientX - b.left) / b.width * 100) + '%');
+      glass.style.setProperty('--my', ((e.clientY - b.top) / b.height * 100) + '%');
+    });
+    glass.addEventListener('pointerleave', () => { glass.style.setProperty('--mx', '70%'); glass.style.setProperty('--my', '0%'); });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en-GB" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Srikanandiraju — Reflection I</title>
+  <meta name="description" content="Srikanandiraju — Concave 3D semicircular portal gallery with clean floor reflections." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/Draggable.min.js"></script>
+  <style>
+    :root {
+      --bg: #020305;
+      --sky-glow:
+        radial-gradient(ellipse 46% 32% at 50% 14%, rgba(14, 165, 233, 0.24) 0%, rgba(30, 58, 138, 0.14) 45%, transparent 78%),
+        radial-gradient(ellipse 65% 38% at 50% 68%, rgba(14, 165, 233, 0.14) 0%, rgba(2, 6, 23, 0) 75%);
+      --floor-bg: linear-gradient(180deg, rgba(6, 12, 24, 0) 0%, rgba(8, 18, 36, 0.72) 28%, #020408 100%);
+      --ink: #f8fafc;
+      --muted: rgba(248, 250, 252, 0.62);
+      --border: rgba(255, 255, 255, 0.12);
+      --header-bg: rgba(2, 3, 5, 0.68);
+      --toggle-bg: rgba(20, 24, 34, 0.85);
+      --toggle-border: rgba(255, 255, 255, 0.18);
+      --toggle-track: #27272a;
+      --toggle-thumb: #ffffff;
+      color-scheme: dark;
+    }
+
+    body:has(#theme-toggle:checked) {
+      --bg: #eef2f6;
+      --sky-glow:
+        radial-gradient(ellipse 50% 34% at 50% 14%, rgba(56, 189, 248, 0.22) 0%, rgba(99, 102, 241, 0.1) 45%, transparent 78%),
+        radial-gradient(ellipse 65% 38% at 50% 68%, rgba(56, 189, 248, 0.14) 0%, transparent 75%);
+      --floor-bg: linear-gradient(180deg, rgba(226, 232, 240, 0) 0%, rgba(203, 213, 225, 0.45) 35%, #dde4ee 100%);
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.1);
+      --header-bg: rgba(238, 242, 246, 0.78);
+      --toggle-bg: rgba(255, 255, 255, 0.85);
+      --toggle-border: rgba(0, 0, 0, 0.12);
+      --toggle-track: #e4e4e7;
+      --toggle-thumb: #ffffff;
+      color-scheme: light;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .toggle-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Minimal Top Bar */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .top-bar__left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .top-bar__back {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .top-bar__back:hover { color: var(--ink); }
+
+    .top-bar__title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px 5px 10px;
+      border-radius: 9999px;
+      background: var(--toggle-bg);
+      border: 1px solid var(--toggle-border);
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .theme-toggle__icon { width: 15px; height: 15px; display: block; }
+    .theme-toggle__icon--sun { display: block; }
+    .theme-toggle__icon--moon { display: none; }
+    body:has(#theme-toggle:checked) .theme-toggle__icon--sun { display: none; }
+    body:has(#theme-toggle:checked) .theme-toggle__icon--moon { display: block; }
+
+    .theme-toggle__track {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      border-radius: 9999px;
+      background: var(--toggle-track);
+    }
+
+    .theme-toggle__thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--toggle-thumb);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transform: translateX(14px);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    body:has(#theme-toggle:checked) .theme-toggle__thumb {
+      transform: translateX(0);
+    }
+
+    /* =========================================================
+       CONCAVE 3D PORTAL AMPHITHEATER + FLOOR REFLECTION
+       ========================================================= */
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      background: var(--sky-glow), var(--bg);
+      overflow: hidden;
+    }
+
+    /* Smooth reflective floor plane below the portal arc */
+    .stage-floor {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 44%;
+      background: var(--floor-bg);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Center Emblem & Title above the middle portals (like Nature Treks VR) */
+    .center-brand {
+      position: absolute;
+      top: 16%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .center-brand__orb {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.9) 0%, transparent 40%),
+        linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.65);
+    }
+
+    .center-brand__title {
+      font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.4);
+    }
+
+    .center-brand__sub {
+      margin-top: 4px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* 3D Concave Amphitheater Viewport */
+    .arc-viewport {
+      position: absolute;
+      inset: 0;
+      perspective: 760px;
+      perspective-origin: 50% 48%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+
+    .arc-viewport:active {
+      cursor: grabbing;
+    }
+
+    /* Camera stands inside the concave arc looking at the curved portals */
+    .arc-camera {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      transform: translateY(36px) translateZ(340px);
+    }
+
+    .arc-ring {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .portal {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 174px;
+      margin-left: -87px;
+      margin-top: -155px;
+      transform-style: preserve-3d;
+      /* Rotate around Y, then push outward along -Z so panels curve inward toward the viewer */
+      transform: rotateY(var(--ang)) translateZ(-760px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .portal__label {
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: color 0.25s ease, text-shadow 0.25s ease;
+    }
+
+    .portal__frame {
+      width: 174px;
+      height: 310px;
+      background: #05070b;
+      border: 4px solid #05070b;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+    }
+
+    .portal__frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* Clean mirrored reflection on the floor directly beneath each portal */
+    .portal__reflection {
+      width: 174px;
+      height: 220px;
+      margin-top: 6px;
+      border-radius: 6px;
+      overflow: hidden;
+      transform: scaleY(-1);
+      opacity: 0.52;
+      filter: blur(1.4px);
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(180deg, transparent 18%, rgba(0, 0, 0, 0.85) 100%);
+      mask-image: linear-gradient(180deg, transparent 18%, rgba(0, 0, 0, 0.85) 100%);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .portal__reflection img {
+      display: block;
+      width: 100%;
+      height: 310px;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* Hover highlights the portal cleanly without breaking the arc */
+    .portal:hover .portal__label {
+      color: var(--ink);
+      text-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+    }
+
+    .portal:hover .portal__frame {
+      transform: translateZ(26px) scale(1.03);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.8), 0 0 28px rgba(56, 189, 248, 0.25);
+    }
+
+    .portal:hover .portal__reflection {
+      opacity: 0.72;
+    }
+
+    @media (max-width: 960px) {
+      .arc-viewport { perspective: 560px; }
+      .arc-camera { transform: translateY(36px) translateZ(210px) scale(0.74); }
+    }
+  </style>
+</head>
+<body>
+  <input type="checkbox" id="theme-toggle" class="toggle-input" aria-label="Toggle dark and light mode" />
+
+  <header class="top-bar">
+    <div class="top-bar__left">
+      <a href="index.html" class="top-bar__back">← Demos</a>
+      <span class="top-bar__title">Reflection I</span>
+    </div>
+    <label for="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
+      <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+      </svg>
+      <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+      <span class="theme-toggle__track" aria-hidden="true">
+        <span class="theme-toggle__thumb"></span>
+      </span>
+    </label>
+  </header>
+
+  <main class="stage">
+    <div class="stage-floor" aria-hidden="true"></div>
+
+    <div class="center-brand">
+      <div class="center-brand__orb" aria-hidden="true"></div>
+      <h1 class="center-brand__title">Srikanandiraju</h1>
+      <p class="center-brand__sub">Drag, scroll, or click any portal</p>
+    </div>
+
+    <div class="arc-viewport" id="arc-viewport">
+      <div class="arc-camera">
+        <div class="arc-ring" id="arc-ring">
+          <!-- 12 concave portals sweeping from -82.5deg to +82.5deg every 15deg -->
+          <div class="portal" style="--ang: -82.5deg;" data-ang="-82.5">
+            <div class="portal__label">Notes</div>
+            <div class="portal__frame"><img src="images/09-notes.png" alt="Notes" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/09-notes.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: -67.5deg;" data-ang="-67.5">
+            <div class="portal__label">Saved Articles</div>
+            <div class="portal__frame"><img src="images/08-saved-articles.png" alt="Saved Articles" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/08-saved-articles.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: -52.5deg;" data-ang="-52.5">
+            <div class="portal__label">Cancer Types</div>
+            <div class="portal__frame"><img src="images/01-cancer-types.png" alt="Cancer Types" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/01-cancer-types.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: -37.5deg;" data-ang="-37.5">
+            <div class="portal__label">Trending News</div>
+            <div class="portal__frame"><img src="images/02-trending-news.png" alt="Trending News" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/02-trending-news.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: -22.5deg;" data-ang="-22.5">
+            <div class="portal__label">Quick Tips</div>
+            <div class="portal__frame"><img src="images/03-quick-tips.png" alt="Quick Tips" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/03-quick-tips.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: -7.5deg;" data-ang="-7.5">
+            <div class="portal__label">Quiz Setup</div>
+            <div class="portal__frame"><img src="images/04-quiz-setup.png" alt="Quiz Setup" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/04-quiz-setup.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: 7.5deg;" data-ang="7.5">
+            <div class="portal__label">Quiz Question</div>
+            <div class="portal__frame"><img src="images/05-quiz-question.png" alt="Quiz Question" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/05-quiz-question.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: 22.5deg;" data-ang="22.5">
+            <div class="portal__label">Quiz Review</div>
+            <div class="portal__frame"><img src="images/06-quiz-review.png" alt="Quiz Review" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/06-quiz-review.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: 37.5deg;" data-ang="37.5">
+            <div class="portal__label">Quiz History</div>
+            <div class="portal__frame"><img src="images/07-quiz-history.png" alt="Quiz History" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/07-quiz-history.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: 52.5deg;" data-ang="52.5">
+            <div class="portal__label">Saved Articles</div>
+            <div class="portal__frame"><img src="images/08-saved-articles.png" alt="Saved Articles" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/08-saved-articles.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: 67.5deg;" data-ang="67.5">
+            <div class="portal__label">Notes</div>
+            <div class="portal__frame"><img src="images/09-notes.png" alt="Notes" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/09-notes.png" alt="" draggable="false" /></div>
+          </div>
+
+          <div class="portal" style="--ang: 82.5deg;" data-ang="82.5">
+            <div class="portal__label">Cancer Types</div>
+            <div class="portal__frame"><img src="images/01-cancer-types.png" alt="Cancer Types" draggable="false" /></div>
+            <div class="portal__reflection" aria-hidden="true"><img src="images/01-cancer-types.png" alt="" draggable="false" /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    gsap.registerPlugin(Draggable);
+
+    const viewport = document.getElementById("arc-viewport");
+    const arcRing = document.getElementById("arc-ring");
+    const proxy = document.createElement("div");
+
+    const MIN_ROT = -48;
+    const MAX_ROT = 48;
+    const DEG_PER_PX = 0.14;
+
+    let currentRot = 0;
+    let targetRot = 0;
+
+    const rotTo = gsap.quickTo(arcRing, "rotationY", {
+      duration: 0.65,
+      ease: "power3.out",
+      force3D: true,
+      onUpdate() {
+        currentRot = gsap.getProperty(arcRing, "rotationY");
+      }
+    });
+
+    function clampRot(deg) {
+      return Math.max(MIN_ROT, Math.min(MAX_ROT, deg));
+    }
+
+    function rotateTo(deg) {
+      targetRot = clampRot(deg);
+      rotTo(targetRot);
+    }
+
+    let lastX = 0;
+    let lastTime = 0;
+    let velocityX = 0;
+    let startRot = 0;
+
+    Draggable.create(proxy, {
+      trigger: viewport,
+      type: "x",
+      dragClickables: true,
+      allowNativeTouchScrolling: false,
+      onPress() {
+        gsap.killTweensOf(arcRing);
+        currentRot = gsap.getProperty(arcRing, "rotationY");
+        startRot = currentRot;
+        lastX = this.x;
+        lastTime = performance.now();
+        velocityX = 0;
+      },
+      onDrag() {
+        const now = performance.now();
+        const dt = Math.max(8, now - lastTime);
+        velocityX = 0.6 * velocityX + 0.4 * ((this.x - lastX) / dt);
+        lastX = this.x;
+        lastTime = now;
+
+        const nextRot = clampRot(startRot - (this.x - this.startX) * DEG_PER_PX);
+        targetRot = nextRot;
+        currentRot = nextRot;
+        gsap.set(arcRing, { rotationY: nextRot, force3D: true });
+      },
+      onDragEnd() {
+        const momentumDeg = -velocityX * 260 * DEG_PER_PX;
+        rotateTo(currentRot + momentumDeg);
+      },
+      onClick(e) {
+        const portal = e.target.closest(".portal");
+        if (!portal) return;
+        const ang = parseFloat(portal.dataset.ang);
+        rotateTo(-ang);
+      }
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      rotateTo(targetRot + delta * 0.08);
+    }, { passive: false });
+  </script>
+</body>
+</html>
