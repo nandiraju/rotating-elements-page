@@ -192,6 +192,7 @@
       cursor: grab;
       user-select: none;
       -webkit-user-select: none;
+      z-index: 5;
     }
 
     .zoom-viewport:active {
@@ -389,7 +390,6 @@
     let targetZ = 60;
 
     function render() {
-      // Shift horizon & 3D perspective slightly as camera zooms in/out
       viewport.style.perspectiveOrigin = `${cam.perspX.toFixed(1)}% ${cam.perspY.toFixed(1)}%`;
       world.style.transform = `translate3d(0, 62px, 0) rotateX(${cam.rotX.toFixed(2)}deg) rotateY(${cam.rotY.toFixed(2)}deg)`;
 
@@ -397,7 +397,6 @@
         const t = tiles[i];
         const relZ = t.baseZ + cam.z;
 
-        // Smooth depth fade: fades out behind camera (> +180) and into the far dark horizon (< -650)
         let opacity = 1;
         if (relZ > 160) {
           opacity = Math.max(0, 1 - (relZ - 160) / 180);
@@ -426,14 +425,12 @@
       });
     }
 
-    // Scroll in (down) to zoom into deeper rows; scroll out (up) to zoom back out
     viewport.addEventListener("wheel", (e) => {
       e.preventDefault();
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       zoomTo(targetZ + delta * 1.15);
     }, { passive: false });
 
-    // Drag up/down to zoom in/out
     let dragging = false;
     let startY = 0;
     let startZ = 0;
@@ -474,7 +471,6 @@
       dragging = false;
     });
 
-    // Click any tile to zoom directly to its row
     tiles.forEach((t) => {
       t.el.addEventListener("click", () => {
         if (moved) return;
