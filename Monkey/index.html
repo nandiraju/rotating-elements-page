@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Srikanandiraju — Articulated Monkey Animation</title>
+  <meta name="description" content="Interactive monkey hanging from a simulated vine: hand-over-hand climbing, inverse-kinematics limbs, draggable body parts, eye tracking and a follow-through tail." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-top: #0b1f16;
+      --bg-mid: #122f21;
+      --bg-bot: #091711;
+      --panel-bg: rgba(11, 26, 19, 0.78);
+      --panel-border: rgba(187, 247, 208, 0.16);
+      --ink: #f0fdf4;
+      --muted: #86efac;
+      --accent: #a3e635;
+      --warm: #fbbf24;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 0%, #1c4a32 0%, var(--bg-mid) 42%, var(--bg-bot) 100%);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle Dappled Canopy Light Shafts */
+    .sunbeam {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 46% 65% at 52% -8%, rgba(190, 242, 100, 0.14), transparent 72%),
+        radial-gradient(ellipse 30% 50% at 24% 8%, rgba(253, 224, 71, 0.08), transparent 70%);
+      z-index: 1;
+    }
+
+    .page-shell {
+      position: relative;
+      z-index: 2;
+      height: 100vh;
+      height: 100dvh;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 26px;
+      position: relative;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      pointer-events: auto;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: rgba(240, 253, 244, 0.76);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: rgba(11, 26, 19, 0.62);
+      backdrop-filter: blur(12px);
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    @media (hover: hover) {
+      .back-link:hover {
+        color: #fff;
+        border-color: rgba(187, 247, 208, 0.4);
+        background: rgba(22, 52, 38, 0.85);
+      }
+    }
+
+    .title-group h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .title-group p {
+      font-size: 12px;
+      color: rgba(187, 247, 208, 0.72);
+      margin-top: 2px;
+    }
+
+    .hint-chip {
+      font-size: 12px;
+      color: rgba(240, 253, 244, 0.72);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+    }
+
+    /* Full-window stage. Only painted parts of the monkey and vine take input. */
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #monkeySvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      touch-action: none; /* inner SVG groups ignore it, so it has to sit on the root */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #monkey-rig > * {
+      pointer-events: auto;
+      cursor: grab;
+    }
+
+    #monkeySvg.is-dragging #monkey-rig > * { cursor: grabbing; }
+
+    .icon {
+      width: 15px;
+      height: 15px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Bottom Control Dock */
+    .controls-shell {
+      position: relative;
+      z-index: 20;
+      padding: 16px 20px 24px;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+    }
+
+    .control-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(187, 247, 208, 0.14);
+    }
+
+    .dock-group:last-child {
+      border-right: none;
+      padding-right: 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(187, 247, 208, 0.14);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(240, 253, 244, 0.72);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: rgba(163, 230, 53, 0.24);
+      color: #ecfccb;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(187, 247, 208, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f0fdf4;
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s, background 0.2s, border-color 0.2s;
+      white-space: nowrap;
+    }
+
+    @media (hover: hover) {
+      .btn:hover {
+        background: rgba(163, 230, 53, 0.16);
+        border-color: rgba(163, 230, 53, 0.45);
+        transform: translateY(-1px);
+      }
+    }
+
+    .btn-warm {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fef08a;
+    }
+
+    @media (hover: hover) {
+      .btn-warm:hover {
+        background: rgba(251, 191, 36, 0.28);
+        color: #fff;
+      }
+    }
+
+    .btn[aria-pressed="true"] {
+      background: rgba(163, 230, 53, 0.24);
+      border-color: rgba(163, 230, 53, 0.6);
+    }
+
+    .touch-only { display: none; }
+    @media (hover: none) {
+      .mouse-only { display: none; }
+      .touch-only { display: inline; }
+      .btn { touch-action: manipulation; }
+    }
+
+    .btn-icon span { display: none; }
+    .btn-icon { min-height: 31px; }
+
+    :is(.btn, .back-link, .segmented button):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 960px) {
+      .hint-chip { display: none; }
+      .dock-group { border-right: none; padding-right: 0; }
+    }
+
+    @media (max-width: 560px) {
+      .topbar { padding: calc(14px + env(safe-area-inset-top)) 14px 8px; }
+      .title-group p { display: none; }
+      .title-group h1 { font-size: 16px; white-space: nowrap; }
+      .controls-shell { padding: 8px 10px calc(12px + env(safe-area-inset-bottom)); }
+      .control-dock { width: 100%; padding: 8px; gap: 8px; }
+      .dock-group { width: 100%; gap: 6px; }
+      .segmented { width: 100%; }
+      .segmented button { flex: 1; padding: 9px 2px; font-size: 12px; }
+      .segmented .long { display: none; }
+      .dock-group .btn { flex: 1; justify-content: center; min-height: 40px; padding: 0; }
+      .dock-group .btn span { display: none; }
+      .icon { width: 18px; height: 18px; }
+    }
+
+    /* Landscape phones: one compact row, so the monkey keeps the space */
+    @media (max-height: 520px) and (min-width: 561px) {
+      .topbar { padding: 8px calc(16px + env(safe-area-inset-left)) 0; }
+      .title-group p, .dock-group .btn span { display: none; }
+      .controls-shell { padding: 4px 12px 8px; }
+      .control-dock { flex-wrap: nowrap; padding: 6px 8px; }
+      .dock-group .btn { min-height: 34px; padding: 6px 10px; }
+      .dock-group { gap: 6px; }
+      .segmented .long { display: none; }
+      .segmented button { padding: 7px 9px; }
+    }
+
+    @media (max-height: 520px) and (min-width: 561px) and (max-width: 640px) {
+      .control-dock, .dock-group { gap: 4px; }
+      .dock-group { padding-right: 0; }
+      .dock-group .btn { padding: 6px 8px; }
+      .segmented button { padding: 7px 6px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol><symbol id="i-turn" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6"/></symbol><symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5m0-1V4a2 2 0 0 0-4 0v6m0 .5V6a2 2 0 0 0-4 0v8m12-6a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.600-3.600a2 2 0 0 1 2.800-2.800L7 15"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 4 4v3H6v-3l4-4z"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.500 10A8.500 8.500 0 1 1 4 14"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol></svg>
+  <div class="sunbeam"></div>
+
+  <main class="stage">
+        <svg id="monkeySvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cartoon monkey hanging from a vine">
+          <defs>
+            <linearGradient id="fur" x2=".85" y2="1"><stop stop-color="#98602f"/><stop offset="1" stop-color="#76451f"/></linearGradient>
+            <linearGradient id="skin" x2=".8" y2="1"><stop stop-color="#ffdbb9"/><stop offset=".65" stop-color="#f3bd9d"/><stop offset="1" stop-color="#dfa17e"/></linearGradient>
+            <linearGradient id="earSkin"><stop stop-color="#d89977"/><stop offset="1" stop-color="#fbd0ae"/></linearGradient>
+            <radialGradient id="chinShade"><stop offset=".35" stop-color="#5a2c12" stop-opacity=".5"/><stop offset="1" stop-color="#5a2c12" stop-opacity="0"/></radialGradient>
+            <clipPath id="torsoClip"><path d="M89 313 C116 302 148 321 171 342 C195 353 211 374 207 402 C205 429 180 457 151 462 C135 465 121 460 119 449 L117 459 L113 447 L111 430 L109 444 C109 413 100 380 88 351 L74 342 L78 333 L73 336 L78 322Z"/></clipPath>
+            <clipPath id="eyeClip-left"><ellipse cx="70" cy="248" rx="12.7" ry="19.4"/></clipPath>
+            <clipPath id="eyeClip-right"><ellipse cx="125" cy="249" rx="14" ry="19.7"/></clipPath>
+          </defs>
+          <!-- Head, torso, hands and feet are the monkey.svg artwork. Arms, legs, tail and vine are
+               drawn by the script so that they can bend. Order below is back to front. -->
+          <g id="falling-leaves" pointer-events="none"></g>
+          <g id="monkey-rig" stroke="#71492f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+            <g id="tail"></g>
+            <g id="back-leg"></g>
+            <g id="vine" fill="none">
+              <path id="vine-hit" stroke="#000" stroke-opacity="0" stroke-width="30" pointer-events="stroke"/>
+              <path id="vine-edge" stroke="#2f4a18" stroke-width="10"/>
+              <path id="vine-core" stroke="#588a1b" stroke-width="8"/>
+              <path id="vine-light" stroke="#9cbe46" stroke-width="1.8"/>
+              <path id="vine-twist" stroke="#43701a" stroke-width="2.2"/>
+              <g id="vine-leaves"></g>
+            </g>
+            <g id="upper-arm"></g>
+            <g id="back-foot"><path d="M212 481 C218 477 230 478 235 484 C241 487 237 492 232 492 C242 496 241 502 233 503 C241 509 235 515 228 514 L213 506 C204 500 205 489 212 481Z" fill="url(#skin)"/><path d="M228 489L233 492 M227 499L233 503 M224 508L230 512" fill="none" stroke="#bc8267"/></g>
+            <g id="torso" data-pivot="113 332"><path d="M89 313 C116 302 148 321 171 342 C195 353 211 374 207 402 C205 429 180 457 151 462 C135 465 121 460 119 449 L117 459 L113 447 L111 430 L109 444 C109 413 100 380 88 351 L74 342 L78 333 L73 336 L78 322Z" fill="url(#fur)"/><path id="belly" d="M120 323 C143 318 160 338 171 352 C196 365 199 391 190 419 C180 438 161 446 143 438 C130 425 125 399 123 378 C120 355 110 338 120 323Z" fill="url(#skin)"/><path d="M124 331C140 323 154 339 160 345" fill="none" stroke="#ffe3c6" stroke-width="4"/><ellipse cx="112" cy="318" rx="64" ry="36" fill="url(#chinShade)" stroke="none" clip-path="url(#torsoClip)"/></g>
+            <g id="front-leg"></g>
+            <g id="front-foot"><path d="M217 488 C223 484 232 487 236 492 C238 496 234 499 230 498 C240 503 238 508 231 509 C238 515 231 520 225 517 L215 512 C221 505 221 496 217 488Z" fill="url(#skin)"/><path d="M229 496L234 499 M228 505L233 508 M224 513L229 516" fill="none" stroke="#be886a"/></g>
+            <g id="head" data-pivot="108 285">
+                <g id="ear-left" data-pivot="37 247"><path d="M39 226 C17 204 -4 221 2 245 C6 263 24 274 39 267Z" fill="url(#skin)"/><path d="M30 235 C16 219 5 232 10 242 C13 233 21 234 24 242 C14 251 22 257 32 257" fill="url(#earSkin)" stroke="#b98463"/></g>
+                <g id="ear-right" data-pivot="175 250"><path d="M173 233 C196 213 215 230 212 250 C208 267 194 276 176 271Z" fill="url(#skin)"/><path d="M182 244 C191 232 203 235 205 244 C199 239 194 243 194 249 C203 260 190 266 181 262" fill="url(#earSkin)" stroke="#b98463"/></g>
+                <path id="head-fur" d="M35 219 C30 193 50 178 75 168 L90 162 C95 157 93 152 92 148 L101 157 C101 149 97 139 94 135 C108 143 110 151 110 158 L113 150 L119 162 C157 163 177 183 180 215 C184 241 181 278 168 300 L176 294 L168 309 L158 315 L161 305 L148 319 L139 322 L144 310 L131 324 L121 321 L113 331 L88 323 L82 330 L78 321 L75 326 L73 316 C56 314 48 305 43 292 L44 308 L36 299 L33 289 L31 303 C24 287 27 269 30 252Z" fill="url(#fur)"/>
+                <path id="face-mask" d="M40 238 C39 217 47 199 62 197 C78 193 89 202 97 218 C106 199 120 191 137 198 C157 205 165 226 160 248 C156 266 145 277 126 280 L116 300 L64 302 L49 280 C39 271 35 255 40 238Z" fill="url(#skin)" stroke="#bd8964"/>
+                <g id="brow-left"><path d="M53 217 C55 205 69 202 76 212 C67 210 61 211 53 217Z" fill="#59381f" stroke="none"/></g>
+                <g id="brow-right"><path d="M118 214 C125 202 140 211 142 223 C134 215 128 215 118 214Z" fill="#59381f" stroke="none"/></g>
+                <g id="eye-left" data-pivot="70 247"><ellipse cx="70" cy="245" rx="14" ry="24" fill="#d69a74" stroke="none"/><ellipse cx="70" cy="248" rx="12.7" ry="19.4" fill="white" stroke="#67462f" stroke-width="1.4"/><g clip-path="url(#eyeClip-left)"><g id="pupil-left"><ellipse cx="71" cy="254" rx="8.3" ry="12.3" fill="#d96c1c"/><ellipse cx="72" cy="255" rx="5.4" ry="9" fill="#171b1c" stroke="none"/><ellipse cx="73" cy="251" rx="3" ry="4" fill="white" stroke="none"/><circle cx="69" cy="259" r="1.8" fill="white" stroke="none"/></g><path id="lid-left" d="M48 176H92V224Q70 231 48 224Z" fill="#e2a981" stroke="#67462f" stroke-width="1.6"/></g><ellipse cx="70" cy="248" rx="12.7" ry="19.4" fill="none" stroke="#67462f" stroke-width="1.4"/></g>
+                <g id="eye-right" data-pivot="125 248"><ellipse cx="126" cy="245" rx="16" ry="25" fill="#d69a74" stroke="none"/><ellipse cx="125" cy="249" rx="14" ry="19.7" fill="white" stroke="#67462f" stroke-width="1.4"/><g clip-path="url(#eyeClip-right)"><g id="pupil-right"><ellipse cx="124" cy="255" rx="9" ry="12" fill="#dc731f"/><ellipse cx="123" cy="256" rx="5.7" ry="9" fill="#171b1c" stroke="none"/><ellipse cx="125" cy="252" rx="3.2" ry="4" fill="white" stroke="none"/><circle cx="121" cy="261" r="1.8" fill="white" stroke="none"/></g><path id="lid-right" d="M103 177H147V225Q125 232 103 225Z" fill="#e2a981" stroke="#67462f" stroke-width="1.6"/></g><ellipse cx="125" cy="249" rx="14" ry="19.7" fill="none" stroke="#67462f" stroke-width="1.4"/></g>
+                <g id="muzzle" data-pivot="90 286"><path d="M58 277 C67 270 79 271 89 275 C101 268 117 273 124 282 C134 296 116 324 94 326 C75 328 57 314 55 300 C52 291 54 282 58 277Z" fill="url(#skin)" stroke="#bd8964"/><g id="mouth"><path d="M61 296 Q89 314 119 294 C112 316 80 331 61 296Z" fill="#6a281e"/><path d="M76 309 Q91 301 106 311 Q92 322 79 313Z" fill="#fa5c62" stroke="none"/><path d="M66 300Q91 310 113 299Q91 312 70 304Z" fill="#fff4df" stroke="none"/></g><path d="M89 274 C73 268 58 271 56 283 C55 295 78 302 88 299 C102 303 121 294 120 284 C118 273 101 270 89 274Z" fill="url(#skin)" stroke="#bd8964"/><path d="M90 273L89 298" fill="none" stroke="#c68a69"/><g id="nose"><ellipse cx="90" cy="269" rx="9" ry="5.2" fill="#edb695" stroke="#b8805e"/><path d="M85 267Q90 265 95 267" fill="none" stroke="#ffe1bd"/></g></g>
+              </g>
+            <g id="upper-hand"><path d="M178 187 C171 180 168 171 170 165 C169 158 178 154 186 154 C194 154 200 156 200 160 C204 164 200 170 197 172 C202 178 203 187 198 196 C195 202 190 205 185 200 C182 194 183 183 181 180Z" fill="url(#skin)"/><path d="M173 163 C179 158 191 158 198 161 M174 171 C182 165 193 165 199 168 M177 180 C174 175 180 171 187 171 C193 169 198 172 196 177 C189 180 190 187 191 192" fill="none" stroke="#b57d62"/><path d="M179 158Q189 155 197 158" fill="none" stroke="#ffe9d1" stroke-width="2"/></g>
+            <g id="upper-hand-open"><path d="M192 290 L198 276 C202 271 202 263 205 264 C209 264 207 275 209 277 C212 271 210 258 214 257 C219 257 218 271 218 278 C224 269 226 273 224 283 C229 276 230 284 226 291 C224 297 219 300 216 304 L216 284 C210 290 202 294 192 295Z" fill="url(#skin)"/><path d="M205 277L204 282 M218 278L217 284 M224 283L222 288" fill="none" stroke="#bd886b"/></g>
+            <g id="front-arm"></g>
+            <g id="front-fist"><path d="M178 187 C171 180 168 171 170 165 C169 158 178 154 186 154 C194 154 200 156 200 160 C204 164 200 170 197 172 C202 178 203 187 198 196 C195 202 190 205 185 200 C182 194 183 183 181 180Z" fill="url(#skin)"/><path d="M173 163 C179 158 191 158 198 161 M174 171 C182 165 193 165 199 168 M177 180 C174 175 180 171 187 171 C193 169 198 172 196 177 C189 180 190 187 191 192" fill="none" stroke="#b57d62"/><path d="M179 158Q189 155 197 158" fill="none" stroke="#ffe9d1" stroke-width="2"/></g>
+            <g id="front-hand"><path d="M192 290 L198 276 C202 271 202 263 205 264 C209 264 207 275 209 277 C212 271 210 258 214 257 C219 257 218 271 218 278 C224 269 226 273 224 283 C229 276 230 284 226 291 C224 297 219 300 216 304 L216 284 C210 290 202 294 192 295Z" fill="url(#skin)"/><path d="M205 277L204 282 M218 278L217 284 M224 283L222 288" fill="none" stroke="#bd886b"/></g>
+          </g>
+        </svg>
+  </main>
+
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand">
+        <a class="back-link" href="../index.html"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Demos</a>
+        <div class="title-group">
+          <h1>Articulated Monkey Rig</h1>
+          <p>Simulated vine, gripping hands and feet</p>
+        </div>
+      </div>
+      <div class="hint-chip">Drag any part, or pull the vine.<span class="mouse-only"> Scroll to climb. Click to say hi.</span><span class="touch-only"> Tap to say hi.</span></div>
+    </header>
+
+    <footer class="controls-shell">
+      <div class="control-dock">
+        <div class="dock-group">
+          <div class="segmented" id="mood-seg" role="group" aria-label="Mood">
+            <button type="button" data-mood="chill" aria-pressed="true">Chill<span class="long">&nbsp;Swing</span></button>
+            <button type="button" data-mood="climb" aria-pressed="false">Climb<span class="long">&nbsp;Rope</span></button>
+            <button type="button" data-mood="wave" aria-pressed="false">Wave<span class="long">&nbsp;Hello</span></button>
+            <button type="button" data-mood="playful" aria-pressed="false">Playful</button>
+            <button type="button" data-mood="curious" aria-pressed="false">Curious</button>
+          </div>
+        </div>
+        <div class="dock-group">
+          <button type="button" class="btn btn-warm" id="btn-flip" title="Swing around to the other side of the vine (Left / Right)" aria-label="Around"><svg class="icon" aria-hidden="true"><use href="#i-turn"/></svg><span>Around</span></button>
+          <button type="button" class="btn" id="btn-up" title="Climb up (Up arrow)" aria-label="Up"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span>Up</span></button>
+          <button type="button" class="btn" id="btn-down" title="Climb down (Down arrow)" aria-label="Down"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Down</span></button>
+          <button type="button" class="btn" id="btn-greet" title="Say hi" aria-label="Hi"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg><span>Hi</span></button>
+          <button type="button" class="btn" id="btn-hold" title="Keep dragged limbs where you leave them" aria-label="Hold pose" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span>Hold pose</span></button>
+          <button type="button" class="btn btn-icon" id="btn-reset" title="Reset pose and position" aria-label="Reset"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
+          <button type="button" class="btn btn-icon" id="btn-pause" title="Pause (Space)" aria-label="Pause"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ------------------------------------------------------------------
+       * Coordinates
+       *   art space   - the original 244 x 612 monkey.svg units
+       *   world space - same unit size; x = 0 is the vine's anchor, y = 0 is
+       *                 the top of the window
+       * The body hangs off a point on the simulated vine. Limbs are two-bone
+       * IK chains whose hands and feet hold real positions along that vine.
+       * ------------------------------------------------------------------ */
+      const $ = (id) => document.getElementById(id);
+      const NS = 'http://www.w3.org/2000/svg';
+      const DEG = Math.PI / 180;
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const smooth = (k) => k * k * (3 - 2 * k);
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // frame-rate independent lerp factor
+      const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      const n2 = (v) => v.toFixed(2);
+
+      const svg = $('monkeySvg');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      function make(tag, attrs, parent) {
+        const el = document.createElementNS(NS, tag);
+        for (const k in attrs) el.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(el);
+        return el;
+      }
+
+      // ================================================================
+      // VIEW
+      // ================================================================
+      const view = { w: 1, h: 1, scale: 1, camX: 0, pan: 0, minY: 0, maxY: 0 };
+      const ANCHOR_Y = -150; // the vine is tied to a branch above the window
+
+      function layout() {
+        // Measure the stage itself: on phones it differs from the window while the
+        // browser's address bar slides in and out
+        const box = svg.getBoundingClientRect();
+        const W = box.width, H = box.height;
+        const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+        const bottom = document.querySelector('.control-dock').getBoundingClientRect().top - 8;
+        // Scale to whichever runs out first: height (the whole monkey plus some
+        // climbing distance) or width (the monkey plus room to swing and wave)
+        view.scale = clamp(Math.min((bottom - top) / 530, W / 400), 0.2, 1.7);
+        view.w = W / view.scale;
+        view.h = H / view.scale;
+        // Narrow windows: the camera follows the monkey to whichever side it is on
+        view.pan = clamp((600 - view.w) / 240, 0, 1);
+        view.minY = top / view.scale + 200;
+        view.maxY = bottom / view.scale - 226;
+        if (view.maxY < view.minY) view.minY = view.maxY = (view.minY + view.maxY) / 2;
+        resizeRope();
+      }
+
+      function toWorld(e) {
+        return { x: e.clientX / view.scale - view.w / 2 + view.camX, y: e.clientY / view.scale };
+      }
+
+      // ================================================================
+      // VINE - position-based rope, loaded with the monkey's weight
+      // ================================================================
+      const SEG = 26;
+      const GRAVITY = 2400;
+      const MONKEY_MASS = 3;
+      const NODE_MASS = 0.14;
+      let nodes = [];
+
+      function resizeRope() {
+        const count = Math.ceil((view.h - ANCHOR_Y + 180) / SEG) + 1;
+        while (nodes.length < count) {
+          const last = nodes[nodes.length - 1];
+          nodes.push(last
+            ? { x: last.x, y: last.y + SEG, px: 0, py: 0, vx: last.vx, vy: 0, m: NODE_MASS }
+            : { x: 0, y: ANCHOR_Y, px: 0, py: 0, vx: 0, vy: 0, m: NODE_MASS });
+        }
+        nodes.length = count;
+        buildVineLeaves();
+      }
+
+      // Point on the vine at arc length s (Catmull-Rom through the nodes, plus
+      // a slight organic waviness so that it never reads as a ruler line)
+      function ropeAt(s) {
+        const max = nodes.length - 1.001;
+        const f = clamp(s / SEG, 0, max);
+        const i = Math.floor(f), t = f - i;
+        const p0 = nodes[Math.max(0, i - 1)], p1 = nodes[i], p2 = nodes[i + 1];
+        const p3 = nodes[Math.min(nodes.length - 1, i + 2)];
+        const cr = (a, b, c, d) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+        const dr = (a, b, c, d) => 0.5 * (c - a) + t * (2 * a - 5 * b + 4 * c - d) + 1.5 * t * t * (3 * (b - c) + d - a);
+        let tx = dr(p0.x, p1.x, p2.x, p3.x), ty = dr(p0.y, p1.y, p2.y, p3.y);
+        const l = Math.hypot(tx, ty) || 1;
+        tx /= l; ty /= l;
+        const wob = 2.6 * Math.sin(s * 0.019) + 1.4 * Math.sin(s * 0.043 + 1);
+        return {
+          x: cr(p0.x, p1.x, p2.x, p3.x) + ty * wob,
+          y: cr(p0.y, p1.y, p2.y, p3.y) - tx * wob,
+          a: Math.atan2(-tx, ty) // 0 when hanging straight down, matches SVG rotate()
+        };
+      }
+
+      // How far sideways the monkey may be swung: less in a narrow window, and
+      // never so far that it would rise out of the top
+      const swingLimit = () => clamp(view.w * 0.27, 60, Math.min(260, body.s * 0.42));
+
+      function addLoad(s, m) {
+        const f = clamp(s / SEG, 1, nodes.length - 1.001);
+        const i = Math.floor(f), t = f - i;
+        nodes[i].load += m * (1 - t);
+        nodes[i + 1].load += m * t;
+      }
+
+      function stepRope(h) {
+        for (const n of nodes) n.load = 0;
+        const hands = [arm1, arm2].filter((l) => l.mode === 'grip');
+        const feet = [leg1, leg2].filter((l) => l.mode === 'grip');
+        for (const l of hands) addLoad(l.s, MONKEY_MASS * 0.62 / hands.length);
+        for (const l of feet) addLoad(l.s, MONKEY_MASS * 0.38 / feet.length);
+        if (!hands.length) addLoad(body.s - 100, MONKEY_MASS * 0.62);
+        if (!feet.length) addLoad(body.s + 100, MONKEY_MASS * 0.38);
+
+        // Sideways acceleration of the monkey: its off-centre weight, its own
+        // swing pumping, and the visitor pulling on it
+        const mid = ropeAt(body.s);
+        const len = mid.y - ANCHOR_Y;
+        const rest = 0.05 * body.c;
+        const ang = Math.atan2(mid.x, len) - rest;
+        const om = body.vx / len;
+        const amp = Math.hypot(ang, om / Math.sqrt(GRAVITY / len));
+        let ax = GRAVITY * rest;
+        if (!drag || (drag.kind !== 'body' && drag.kind !== 'vine')) {
+          const want = tune.swing * DEG * (reducedMotion.matches ? 0.25 : 1);
+          ax += clamp((want - amp) * 2600, -110, 260) * Math.tanh(om * 14 + 0.02);
+        }
+        if (drag && drag.kind === 'body') {
+          const goal = clamp(drag.x - drag.offX, -swingLimit(), swingLimit());
+          ax += clamp((goal - mid.x) * 42 - body.vx * 5, -2300, 2300);
+        }
+        // Soft end stop for hard flings
+        const over = Math.abs(mid.x) - swingLimit();
+        if (over > 0) ax -= Math.sign(mid.x) * Math.min(over * 90, 5000) + (mid.x * body.vx > 0 ? body.vx * 9 : 0);
+
+        const limit = swingLimit();
+        for (let i = 1; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.m = NODE_MASS + n.load;
+          if (drag && drag.kind === 'vine' && drag.moved && i === drag.node) {
+            // A limited force, not a teleport: moving the node directly would fling the monkey
+            const reach = limit * Math.max(1, i * SEG / body.s);
+            const pull = (clamp(drag.x, -reach, reach) - n.x) * 60 - n.vx * 6;
+            n.vx += clamp(pull, -5000, 5000) / n.m * h;
+          }
+          n.vx += ax * (n.load / n.m) * h;
+          n.vy += GRAVITY * h;
+          // Light air drag; the loose end below the monkey settles faster
+          const k = Math.exp(-(n.load > 0.05 ? 0.12 : 0.7) * h);
+          n.px = n.x; n.py = n.y;
+          n.x += n.vx * k * h;
+          n.y += n.vy * k * h;
+        }
+        for (let it = 0; it < 14; it++) {
+          for (let i = 1; i < nodes.length; i++) {
+            const a = nodes[i - 1], b = nodes[i];
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 1e-6;
+            const wa = i === 1 ? 0 : 1 / a.m, wb = 1 / b.m;
+            const k = (d - SEG) / d / (wa + wb);
+            a.x += dx * k * wa; a.y += dy * k * wa;
+            b.x -= dx * k * wb; b.y -= dy * k * wb;
+          }
+        }
+        for (let i = 1; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.vx = clamp((n.x - n.px) / h, -2600, 2600);
+          n.vy = clamp((n.y - n.py) / h, -2600, 2600);
+        }
+        // Internal friction keeps high-frequency ripples out of the vine
+        for (let i = 2; i < nodes.length - 1; i++) {
+          const a = nodes[i - 1], b = nodes[i], c = nodes[i + 1];
+          const f = 4 * h * NODE_MASS / b.m * 6;
+          b.vx += ((a.vx + c.vx) / 2 - b.vx) * f;
+          b.vy += ((a.vy + c.vy) / 2 - b.vy) * f;
+        }
+        const after = ropeAt(body.s);
+        const vx = (after.x - mid.x) / h;
+        body.ax = lerp(body.ax, clamp((vx - body.vx) / h, -4000, 4000), 0.06);
+        body.vx = vx;
+      }
+
+      // ================================================================
+      // BODY STATE
+      // ================================================================
+      const AX = 208, AY = 330; // art-space point of the body that sits on the vine
+      const body = {
+        s: 0, v: 0, target: 0,         // position, speed and goal along the vine
+        theta: 0, thetaV: 0, side: 1,  // turn around the vine; side 1 = left of it
+        c: 1, w: 1,                    // cos(theta) and the drawn width factor
+        x: 0, y: 0, rot: 0, vx: 0, ax: 0,
+        lean: 0, leanV: 0, still: 1
+      };
+
+      // Art-space joint -> world. x shrinks with cos(theta) as the skeleton
+      // turns around the vine, so joints travel on a circle about it.
+      function toW(ax, ay) {
+        const lx = (ax - AX) * body.c, ly = ay - AY;
+        const cs = Math.cos(body.rot), sn = Math.sin(body.rot);
+        return { x: body.x + lx * cs - ly * sn, y: body.y + lx * sn + ly * cs };
+      }
+      function toArt(p) {
+        const dx = p.x - body.x, dy = p.y - body.y;
+        const cs = Math.cos(body.rot), sn = Math.sin(body.rot);
+        const c = Math.abs(body.c) < 0.3 ? (body.c < 0 ? -0.3 : 0.3) : body.c;
+        return { x: (dx * cs + dy * sn) / c + AX, y: -dx * sn + dy * cs + AY };
+      }
+
+      const screenRange = () => [view.minY - ANCHOR_Y, view.maxY - ANCHOR_Y];
+
+      function climbTo(s) {
+        const [lo, hi] = screenRange();
+        body.target = clamp(s, lo, hi);
+        if (Math.abs(body.target - body.s) > 4) releaseHeld();
+      }
+
+      function spinAround() {
+        body.side *= -1;
+        blink();
+        shedLeaves(body.x, body.y - 120, 3);
+      }
+
+      // ================================================================
+      // LIMBS
+      // ================================================================
+      // joint: art-space shoulder/hip, l1/l2: bone lengths, r: radii along limb,
+      // ideal: grip point relative to the body while climbing, rest: while idle,
+      // thr: how far a grip may drift before the limb steps to a new one,
+      // bend: which way the elbow/knee points
+      function makeLimb(o) {
+        const under = make('path', { fill: '#71492f', stroke: '#71492f', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, o.el);
+        const fur = make('path', { fill: 'url(#fur)', stroke: 'none' }, o.el);
+        const shine = make('path', { fill: 'none', stroke: '#ab7445', 'stroke-width': 2, opacity: 0.85 }, o.el);
+        return Object.assign({
+          mode: 'grip', s: 0, from: null, toOff: 0, t: 0, dur: 0.2,
+          px: 0, py: 0, vx: 0, vy: 0, rx: 0, ry: 0,  // free end position, art space
+          x: 0, y: 0, ex: 0, ey: 0,    // world end and elbow
+          ang: 0, bendNow: o.bend, held: false, under, fur, shine
+        }, o);
+      }
+
+      const arm1 = makeLimb({ name: 'arm1', el: $('upper-arm'), joint: [128, 318], l1: 78, l2: 74, r: [14, 12, 9.5], ideal: -128, rest: -158, thr: 34, bend: 1, isArm: true, fist: $('upper-hand'), open: $('upper-hand-open') });
+      const arm2 = makeLimb({ name: 'arm2', el: $('front-arm'), joint: [99, 344], l1: 82, l2: 78, r: [15.5, 13, 9.5], ideal: -62, rest: -62, thr: 34, bend: 1, isArm: true, fist: $('front-fist'), open: $('front-hand') });
+      const leg1 = makeLimb({ name: 'leg1', el: $('front-leg'), joint: [152, 416], l1: 66, l2: 62, r: [23, 16, 10], ideal: 163, rest: 168, thr: 24, bend: -1, foot: $('front-foot'), ankle: [215, 500], hold: [227, 502] });
+      const leg2 = makeLimb({ name: 'leg2', el: $('back-leg'), joint: [176, 402], l1: 64, l2: 60, r: [18, 15, 10], ideal: 148, rest: 146, thr: 25, bend: -1, foot: $('back-foot'), ankle: [214, 486], hold: [223, 497] });
+      const limbs = [arm1, arm2, leg1, leg2];
+      arm1.pair = arm2; arm2.pair = arm1; leg1.pair = leg2; leg2.pair = leg1;
+
+      function startStep(l, offset, speed) {
+        const p = toArt(l);
+        l.from = { x: p.x, y: p.y };
+        l.toOff = offset;
+        l.t = 0;
+        l.dur = clamp(0.26 - Math.abs(speed) * 0.0005, 0.13, 0.26);
+        l.mode = 'step';
+      }
+
+      function freeLimb(l) {
+        const p = toArt(l);
+        l.px = p.x; l.py = p.y; l.vx = l.vy = 0;
+        l.mode = 'free';
+      }
+
+      function releaseHeld() {
+        for (const l of limbs) l.held = false;
+      }
+
+      const isDragged = (l) => !!drag && drag.limb === l;
+
+      // Decide who lets go, and when: never both hands, never both feet.
+      function planGrips(dt) {
+        const moving = Math.abs(body.target - body.s) > 5 || Math.abs(body.v) > 8;
+        const turning = Math.abs(body.theta - (body.side > 0 ? 0 : Math.PI)) > 0.5;
+        body.still = moving || turning ? 0 : body.still + dt;
+        const dir = Math.sign(body.target - body.s);
+
+        for (const l of limbs) {
+          if (l.mode !== 'grip') continue;
+          const dev = l.s - body.s - l.ideal;
+          if (moving && Math.abs(dev) > l.thr && Math.sign(dev) === -dir && l.pair.mode === 'grip') {
+            startStep(l, l.ideal + dir * l.thr * 0.92, body.v);
+          }
+        }
+        // The free hand must take the vine before the other may leave it
+        if ((moving || turning) && arm2.mode === 'free' && !arm2.held && !isDragged(arm2)) {
+          startStep(arm2, arm2.ideal + dir * arm2.thr * 0.5, body.v);
+        }
+        for (const l of [leg1, leg2]) {
+          if (l.mode === 'free' && !l.held && !isDragged(l) && l.pair.mode !== 'step') startStep(l, l.rest, 0);
+        }
+        if (body.still > 0.25) {
+          for (const l of [leg1, leg2, arm1]) {
+            if (l.mode === 'grip' && l.pair.mode === 'grip' && Math.abs(l.s - body.s - l.rest) > 7) {
+              startStep(l, l.rest, 0);
+              break;
+            }
+          }
+          if (arm2.mode === 'grip' && arm1.mode === 'grip' && Math.abs(arm1.s - body.s - arm1.rest) <= 7) freeLimb(arm2);
+        }
+      }
+
+      function moveBody(dt) {
+        // Climb in surges: pull while both hands hold, coast while one reaches
+        const dragging = drag && drag.kind === 'body';
+        const max = (dragging ? 330 : 150) * tune.climb;
+        const reaching = arm1.mode === 'step' || arm2.mode === 'step';
+        let want = clamp((body.target - body.s) * 5, -max, max) * (reaching ? 0.5 : 1);
+        if (arm2.mode !== 'grip' && arm1.mode === 'grip' && Math.abs(want) > 30) want *= 0.35;
+        body.v += (want - body.v) * ease(13, dt);
+        let next = body.s + body.v * dt;
+        // Never outrun a hand or foot that is still holding on
+        for (const l of limbs) {
+          if (l.mode !== 'grip') continue;
+          const ref = l === arm1 ? [-166, -82] : [l.ideal - l.thr - 9, l.ideal + l.thr + 9];
+          const lo = l.s - ref[1], hi = l.s - ref[0];
+          if (next < lo && body.v < 0) { next = Math.min(body.s, lo); body.v = 0; }
+          if (next > hi && body.v > 0) { next = Math.max(body.s, hi); body.v = 0; }
+        }
+        body.s = next;
+
+        // Turn around the vine (interruptible at any point)
+        const goal = body.side > 0 ? 0 : Math.PI;
+        body.thetaV += ((goal - body.theta) * 95 - body.thetaV * 18) * dt;
+        body.theta += body.thetaV * dt;
+        body.c = Math.cos(body.theta);
+        body.w = (body.c < 0 ? -1 : 1) * lerp(0.74, 1, Math.abs(body.c));
+      }
+
+      function poseBody(dt) {
+        const p = ropeAt(body.s), up = ropeAt(body.s - 130), dn = ropeAt(body.s + 130);
+        const chord = Math.atan2(up.x - dn.x, dn.y - up.y);
+        // The torso lags behind the vine like a second pendulum
+        body.leanV += (-body.lean * 46 - body.leanV * 6.5 + body.ax * 0.0045) * dt;
+        body.lean = clamp(body.lean + body.leanV * dt, -0.22, 0.22);
+        body.x = p.x; body.y = p.y;
+        body.rot = chord + body.lean + (4.4 * DEG + tune.out * 0.12) * body.c;
+      }
+
+      function updateLimb(l, dt) {
+        const rope = ropeAt(l.mode === 'step' ? body.s + l.toOff : l.s);
+        const hand = isDragged(l);
+        if (hand) {
+          const g = toArt(drag);
+          l.px = g.x; l.py = g.y; l.vx = l.vy = 0;
+        } else if (l.mode === 'free' && !l.held && l === arm2) {
+          // Crisp for small motions (waving, scratching), unhurried for long reaches
+          const near = gesture.snap && Math.hypot(gesture.x - l.px, gesture.y - l.py) < 70;
+          const k = near ? 150 : 55, c = near ? 19 : 13;
+          const sg = Math.sign(body.c);
+          const sway = -body.ax * 0.16 * sg * gesture.loose;
+          l.vx += ((gesture.x - l.px) * k - l.vx * c + sway * 4) * dt;
+          l.vy += ((gesture.y - l.py) * k - l.vy * c) * dt;
+          l.px += l.vx * dt; l.py += l.vy * dt;
+          // Travel around the shoulder rather than through it
+          const ox = l.px - l.joint[0], oy = l.py - l.joint[1], od = Math.hypot(ox, oy) || 1;
+          if (od < 92) { const k = (92 - od) / od * ease(18, dt); l.px += ox * k; l.py += oy * k; }
+        }
+
+        const J = toW(l.joint[0], l.joint[1]);
+        if (l.mode === 'grip') {
+          l.x = rope.x; l.y = rope.y;
+        } else if (l.mode === 'step') {
+          l.t = Math.min(1, l.t + dt / l.dur);
+          const a = toW(l.from.x, l.from.y), k = smooth(l.t);
+          const lift = Math.sin(Math.PI * l.t) * (l.isArm ? 15 : 10) * -body.w;
+          l.x = lerp(a.x, rope.x, k) + lift;
+          l.y = lerp(a.y, rope.y, k);
+          if (l.t >= 1) { l.mode = 'grip'; l.s = body.s + l.toOff; l.x = rope.x; l.y = rope.y; }
+        } else {
+          const q = toW(l.px, l.py);
+          l.x = q.x; l.y = q.y;
+        }
+
+        // Orientation of the hand or foot
+        const gripping = l.mode === 'grip' || (l.mode === 'step' && l.t > 0.6);
+        let want;
+        if (l.isArm) {
+          const fore = Math.atan2(l.x - l.ex, l.ey - l.y);
+          want = gripping
+            ? rope.a + clamp(wrapAngle(fore - rope.a), -0.65, 0.65) * 0.7
+            : fore + (l === arm2 ? gesture.wrist * Math.sign(body.c) : 0);
+        } else {
+          want = gripping ? rope.a : body.rot + 0.35 * Math.sign(body.c);
+        }
+        l.ang += wrapAngle(want - l.ang) * ease(22, dt);
+
+        // Wrist / ankle: where the bones end and the drawn hand or foot begins
+        const off = l.isArm ? (gripping ? [3, 22] : [-3, 16]) : [l.ankle[0] - l.hold[0], l.ankle[1] - l.hold[1]];
+        const cs = Math.cos(l.ang), sn = Math.sin(l.ang);
+        const ox = off[0] * body.w;
+        let wx = l.x + ox * cs - off[1] * sn;
+        let wy = l.y + ox * sn + off[1] * cs;
+
+        // A loose hand or foot cannot leave arm's reach
+        let dx = wx - J.x, dy = wy - J.y, d = Math.hypot(dx, dy) || 1e-3;
+        const reach = (l.l1 + l.l2) * 0.995;
+        if (d > reach && !gripping) {
+          const k = reach / d;
+          const mx = J.x + dx * k - wx, my = J.y + dy * k - wy;
+          wx += mx; wy += my; l.x += mx; l.y += my;
+          dx *= k; dy *= k; d = reach;
+          if (l.mode === 'free') { const a = toArt(l); l.px = a.x; l.py = a.y; }
+        }
+
+        // Two-bone IK. The bend passes smoothly through straight when it flips.
+        const bendGoal = l === arm2 && l.mode === 'free' ? (l.py < l.joint[1] + 55 && l.px < 150 ? -1 : 1) : l.bend;
+        l.bendNow += (bendGoal - l.bendNow) * ease(12, dt);
+        const a = clamp((l.l1 * l.l1 - l.l2 * l.l2 + d * d) / (2 * d), -l.l1, l.l1);
+        const hgt = Math.sqrt(Math.max(0, l.l1 * l.l1 - a * a));
+        const b = hgt * l.bendNow * clamp(body.c * 1.6, -1, 1);
+        // Ease the elbow relative to its shoulder: an exact solution would whip
+        // round whenever the hand passes close to the joint
+        const k = dt > 0 && l.ready ? ease(20, dt) : 1;
+        l.rx = lerp(l.rx, dx / d * a - dy / d * b, k);
+        l.ry = lerp(l.ry, dy / d * a + dx / d * b, k);
+        l.ready = true;
+        l.ex = J.x + l.rx;
+        l.ey = J.y + l.ry;
+        l.jx = J.x; l.jy = J.y; l.wx = wx; l.wy = wy; l.gripping = gripping;
+      }
+
+      // ================================================================
+      // DRAWING HELPERS
+      // ================================================================
+      // Tapered tube as a union of discs and quads, so it can never self-cross
+      function tube(pts, from) {
+        let d = '';
+        for (let i = from; i < pts.length; i++) {
+          const p = pts[i], r = p.r;
+          d += `M${n2(p.x - r)} ${n2(p.y)}a${n2(r)} ${n2(r)} 0 1 1 ${n2(2 * r)} 0a${n2(r)} ${n2(r)} 0 1 1 ${n2(-2 * r)} 0Z`;
+          const q = pts[i + 1];
+          if (!q) continue;
+          const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy);
+          if (l < 0.01) continue;
+          const nx = -dy / l, ny = dx / l;
+          d += `M${n2(p.x - nx * r)} ${n2(p.y - ny * r)}L${n2(q.x - nx * q.r)} ${n2(q.y - ny * q.r)}L${n2(q.x + nx * q.r)} ${n2(q.y + ny * q.r)}L${n2(p.x + nx * r)} ${n2(p.y + ny * r)}Z`;
+        }
+        return d;
+      }
+
+      function shineLine(pts, a, b, side) {
+        let d = '';
+        for (let i = a; i <= b; i++) {
+          const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
+          const dx = q.x - o.x, dy = q.y - o.y, l = Math.hypot(dx, dy) || 1;
+          d += `${d ? 'L' : 'M'}${n2(p.x + dy / l * p.r * 0.55 * side)} ${n2(p.y - dx / l * p.r * 0.55 * side)}`;
+        }
+        return d;
+      }
+
+      function drawLimb(l) {
+        const A = { x: l.jx, y: l.jy }, B = { x: l.ex, y: l.ey }, C = { x: l.wx, y: l.wy };
+        const cut = 0.42; // how much of each bone is spent rounding the joint
+        const P = { x: lerp(B.x, A.x, cut), y: lerp(B.y, A.y, cut) };
+        const Q = { x: lerp(B.x, C.x, cut), y: lerp(B.y, C.y, cut) };
+        const pts = [];
+        const push = (x, y, k) => pts.push({ x, y, r: k < 0.5 ? lerp(l.r[0], l.r[1], k * 2) : lerp(l.r[1], l.r[2], k * 2 - 1) });
+        for (let i = 0; i < 4; i++) push(lerp(A.x, P.x, i / 4), lerp(A.y, P.y, i / 4), i / 4 * 0.3);
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8, u = 1 - t;
+          push(u * u * P.x + 2 * u * t * B.x + t * t * Q.x, u * u * P.y + 2 * u * t * B.y + t * t * Q.y, 0.3 + t * 0.4);
+        }
+        for (let i = 1; i <= 4; i++) push(lerp(Q.x, C.x, i / 4), lerp(Q.y, C.y, i / 4), 0.7 + i / 4 * 0.3);
+
+        // Fur tufts on the outside of a bent elbow
+        let tuft = '';
+        if (l.isArm) {
+          const m = pts[8];
+          const ox = B.x - (A.x + C.x) / 2, oy = B.y - (A.y + C.y) / 2, ol = Math.hypot(ox, oy);
+          const len = clamp((ol - 12) * 0.35, 0, 8);
+          if (len > 1) {
+            const ux = ox / ol, uy = oy / ol;
+            for (const k of [-0.75, 0, 0.7]) {
+              const bx = m.x - uy * k * 9 + ux * (m.r - 4), by = m.y + ux * k * 9 + uy * (m.r - 4);
+              tuft += `M${n2(bx + uy * 5)} ${n2(by - ux * 5)}L${n2(bx + ux * (len + 4) - uy * 3)} ${n2(by + uy * (len + 4) + ux * 3)}L${n2(bx - uy * 5)} ${n2(by + ux * 5)}Z`;
+            }
+          }
+        }
+        l.under.setAttribute('d', tube(pts, 4) + tuft); // outline starts past the shoulder: no seam
+        l.fur.setAttribute('d', tube(pts, 0) + tuft);
+        l.shine.setAttribute('d', shineLine(pts, 3, 13, l.bendNow * body.w > 0 ? 1 : -1));
+
+        const t = `translate(${n2(l.x)} ${n2(l.y)}) rotate(${n2(l.ang / DEG)}) scale(${n2(body.w)} 1)`;
+        if (l.isArm) {
+          l.fist.style.display = l.gripping ? '' : 'none';
+          l.open.style.display = l.gripping ? 'none' : '';
+          if (l.gripping) l.fist.setAttribute('transform', `${t} translate(-187 -176)`);
+          else l.open.setAttribute('transform', `${t} translate(-211 -278)`);
+        } else {
+          l.foot.setAttribute('transform', `${t} translate(${-l.hold[0]} ${-l.hold[1]})`);
+        }
+      }
+
+      // ================================================================
+      // TAIL - chain of damped joints; motion travels from root to tip
+      // ================================================================
+      const TAIL = [[134, 440], [142, 473], [143, 505], [130, 533], [105, 545], [78, 538], [56, 518], [46, 492], [48, 465], [60, 446], [77, 437], [92, 437]];
+      const tail = TAIL.slice(1).map((p, i) => ({
+        a: Math.atan2(p[1] - TAIL[i][1], p[0] - TAIL[i][0]),
+        l: Math.hypot(p[0] - TAIL[i][0], p[1] - TAIL[i][1]),
+        d: 0, v: 0,  // swing follow-through
+        b: 0, bv: 0  // bend from being pulled
+      }));
+      const tailUnder = make('path', { fill: '#71492f', stroke: '#71492f', 'stroke-width': 1.8 }, $('tail'));
+      const tailFur = make('path', { fill: 'url(#fur)', stroke: 'none' }, $('tail'));
+      const tailShine = make('path', { fill: 'none', stroke: '#ab7445', 'stroke-width': 2 }, $('tail'));
+
+      // Tail joints relative to its root, unmirrored
+      function tailPoints() {
+        let x = 0, y = 0, bend = 0;
+        const pts = [{ x, y }];
+        for (const s of tail) {
+          bend += s.b;
+          x += Math.cos(s.a + s.d + bend) * s.l;
+          y += Math.sin(s.a + s.d + bend) * s.l;
+          pts.push({ x, y });
+        }
+        return pts;
+      }
+      function tailLocal(p) {
+        const r = toW(TAIL[0][0], TAIL[0][1]), dx = p.x - r.x, dy = p.y - r.y;
+        const cs = Math.cos(body.rot), sn = Math.sin(body.rot);
+        return { x: (dx * cs + dy * sn) / body.w, y: -dx * sn + dy * cs };
+      }
+
+      function updateTail(dt) {
+        const sg = Math.sign(body.c);
+        if (drag && drag.kind === 'tail' && drag.moved) {
+          // Bend joint by joint until the grabbed spot reaches the pointer
+          const goal = tailLocal(drag);
+          for (let j = drag.joint - 1; j >= 0; j--) {
+            const pts = tailPoints(), o = pts[j], g = pts[drag.joint];
+            const turn = wrapAngle(Math.atan2(goal.y - o.y, goal.x - o.x) - Math.atan2(g.y - o.y, g.x - o.x));
+            tail[j].b = clamp(tail[j].b + clamp(turn, -0.6, 0.6) * ease(9, dt), -0.55, 0.55);
+            tail[j].bv = 0;
+          }
+        } else if (!holdPose) {
+          for (const s of tail) {
+            s.bv += (-s.b * 70 - s.bv * 7) * dt;
+            s.b += s.bv * dt;
+          }
+        }
+        for (let pass = 0; pass < 2; pass++) {
+          const h = dt / 2;
+          tail.forEach((s, i) => {
+            const k = (i + 1) / tail.length;
+            const parent = i ? tail[i - 1].d : -body.rot * sg * 0.55;
+            const idle = Math.sin(phase.tail - i * 0.42) * tune.tail * 0.055 * k;
+            const drive = body.ax * sg * 0.0022 * k;
+            s.v += ((parent + idle - s.d) * 190 - s.v * 12 + drive * 20) * h;
+            s.d = clamp(s.d + s.v * h, -1.4, 1.4);
+          });
+        }
+      }
+
+      function drawTail() {
+        const root = toW(TAIL[0][0], TAIL[0][1]);
+        const cs = Math.cos(body.rot), sn = Math.sin(body.rot);
+        const world = tailPoints().map((p) => ({ x: root.x + p.x * body.w * cs - p.y * sn, y: root.y + p.x * body.w * sn + p.y * cs }));
+        const pts = [];
+        for (let i = 0; i < world.length - 1; i++) {
+          const a = world[Math.max(0, i - 1)], b = world[i], c = world[i + 1], e = world[Math.min(world.length - 1, i + 2)];
+          for (let j = 0; j < 3; j++) {
+            const t = j / 3, f = (i + t) / (world.length - 1);
+            const cr = (p, q, r, s) => q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p)));
+            pts.push({ x: cr(a.x, b.x, c.x, e.x), y: cr(a.y, b.y, c.y, e.y), r: 7.5 + 2.6 * Math.sin(Math.PI * Math.min(1, f * 1.15)) });
+          }
+        }
+        pts.push({ ...world[world.length - 1], r: 8.4 });
+        const d = tube(pts, 0);
+        tailUnder.setAttribute('d', d);
+        tailFur.setAttribute('d', d);
+        tailShine.setAttribute('d', shineLine(pts, 19, 30, -Math.sign(body.w)));
+      }
+
+      // ================================================================
+      // BEHAVIOUR
+      // ================================================================
+      const MOODS = {
+        chill:   { swing: 3.2, tail: 1.0, climb: 1.0,  out: 0,   ear: 0.6, brow: 0.2, smile: 0.1 },
+        climb:   { swing: 1.2, tail: 1.2, climb: 1.0,  out: 0,   ear: 0.8, brow: 0.2, smile: 0.1 },
+        wave:    { swing: 3.6, tail: 1.5, climb: 1.0,  out: 0.5, ear: 1.2, brow: 0.8, smile: 0.7 },
+        playful: { swing: 13,  tail: 2.0, climb: 1.35, out: 0.5, ear: 1.4, brow: 0.6, smile: 0.8 },
+        curious: { swing: 1.6, tail: 0.7, climb: 0.8,  out: 1,   ear: 1.0, brow: 1.0, smile: 0 }
+      };
+      let mood = 'chill', paused = false, holdPose = false, drag = null;
+      const tune = { ...MOODS.chill };                       // eased towards the current mood
+      const phase = { t: 0, tail: 0, ear: 0, wave: 0, breath: 0 }; // accumulated, so a speed change never jumps
+      const brain = { next: 1, scratch: rand(4, 7), scratching: 0, greet: 0, dir: -1 };
+      const gesture = { x: 72, y: 474, wrist: 0, snap: false, loose: 1 }; // what the free hand wants to do
+
+      function greet() {
+        brain.greet = 2.4;
+        brain.scratching = 0;
+        arm2.held = false;
+        blink();
+        shedLeaves(body.x, body.y - 150, 5);
+      }
+
+      function think(dt) {
+        for (const k in tune) tune[k] += (MOODS[mood][k] - tune[k]) * ease(2.6, dt);
+        phase.t += dt;
+        phase.tail += dt * (1.3 + tune.tail * 0.6);
+        phase.breath += dt * (1.7 + Math.min(1.6, Math.abs(body.v) * 0.012 + tune.swing * 0.05));
+        phase.ear += dt * 2.2;
+        phase.wave += dt * 10.5;
+        brain.greet = Math.max(0, brain.greet - dt);
+
+        const busy = !!drag || Math.abs(body.target - body.s) > 6 || brain.greet > 0;
+        const [lo, hi] = screenRange();
+        brain.next -= busy ? 0 : dt;
+        if (brain.next <= 0) {
+          if (mood === 'climb') {
+            // Up to the top, rest, swing to the other side, back down
+            climbTo(brain.dir < 0 ? lo : hi);
+            brain.dir *= -1;
+            brain.next = rand(0.9, 1.5);
+            brain.turn = 0.45;
+          } else if (mood === 'playful') {
+            if (Math.random() < 0.55) spinAround();
+            else climbTo(rand(lo, hi));
+            brain.next = rand(1.6, 3.2);
+          } else {
+            brain.next = 1;
+          }
+        }
+        if (mood === 'climb' && !busy && brain.turn > 0) {
+          brain.turn -= dt;
+          if (brain.turn <= 0) spinAround();
+        }
+
+        // Free hand
+        brain.scratch -= dt;
+        if (brain.scratch <= 0) {
+          if (mood === 'chill' && !busy) brain.scratching = 2.1;
+          brain.scratch = rand(8, 14);
+        }
+        brain.scratching = Math.max(0, brain.scratching - dt);
+        gesture.snap = false; gesture.loose = 1;
+        if (mood === 'wave' || brain.greet > 0) {
+          const s = Math.sin(phase.wave);
+          gesture.x = -14 + s * 22; gesture.y = 246 - Math.abs(s) * 5;
+          gesture.wrist = Math.cos(phase.wave) * -0.28;
+          gesture.snap = true; gesture.loose = 0;
+        } else if (brain.scratching > 0) {
+          const s = Math.sin(phase.wave * 1.7);
+          gesture.x = 17 + s * 4; gesture.y = 206 + s * 7;
+          gesture.wrist = 0.5; gesture.snap = true; gesture.loose = 0;
+        } else if (mood === 'curious') {
+          // Shading its eyes to look into the distance
+          gesture.x = 19; gesture.y = 214 + Math.sin(phase.t * 1.1) * 2;
+          gesture.wrist = 0.9; gesture.loose = 0;
+        } else if (mood === 'playful') {
+          gesture.x = -22 + Math.sin(phase.t * 2.3) * 16; gesture.y = 345 + Math.sin(phase.t * 3.1) * 48;
+          gesture.wrist = Math.sin(phase.t * 4) * 0.25;
+        } else {
+          gesture.x = 70 + Math.sin(phase.t * 0.9) * 5; gesture.y = 474 + Math.sin(phase.breath) * 2;
+          gesture.wrist = 0.12;
+        }
+      }
+
+      // ================================================================
+      // HEAD, EYES, FACE
+      // ================================================================
+      const face = {
+        tx: 0, ty: 0, x: 0, y: 0,          // gaze goal and eased gaze (-1..1, screen directions)
+        hx: 0, hy: 0,                      // the head follows the eyes more slowly
+        hold: 0, lid: 0, blinkT: -1, nextBlink: 2, again: false,
+        tilt: 0, pull: 0, pullV: 0, smile: 0, brow: 0
+      };
+      const ears = { l: { el: $('ear-left'), px: 37, py: 247, a: 0, v: 0 }, r: { el: $('ear-right'), px: 175, py: 250, a: 0, v: 0 } };
+      const mouse = { x: 0, y: 0, age: 99 };
+
+      function blink() { if (face.blinkT < 0) face.blinkT = 0; }
+
+      function updateFace(dt, live) {
+        // Eyes: follow a moving pointer, otherwise glance around in quick saccades
+        mouse.age += dt;
+        face.hold -= dt;
+        const sg = Math.sign(body.c);
+        if (mouse.age < 3.5 || drag) {
+          const h = toW(98, 250);
+          const mx = mouse.x / view.scale - view.w / 2 + view.camX, my = mouse.y / view.scale;
+          face.tx = clamp((mx - h.x) / 230, -1, 1);
+          face.ty = clamp((my - h.y) / 230, -1, 1);
+        } else if (body.still < 0.1 && live) {
+          face.tx = 0.35 * sg; face.ty = clamp((body.target - body.s) / 60, -0.9, 0.9);
+        } else if (falling.length && falling[0].life < 2.6) {
+          // Watch a leaf drift down
+          const h = toW(98, 250);
+          face.tx = clamp((falling[0].x - h.x) / 170, -1, 1);
+          face.ty = clamp((falling[0].y - h.y) / 170, -1, 1);
+          face.hold = 0.3;
+        } else if (face.hold <= 0) {
+          // Nothing to follow (always the case on a phone between touches):
+          // alternate between the viewer and things around it
+          const wide = mood === 'curious' ? 1 : 0.8;
+          const atViewer = Math.random() < 0.4;
+          face.tx = atViewer ? 0 : rand(0.35, 1) * wide * (Math.random() < 0.5 ? -1 : 1);
+          face.ty = atViewer ? 0.05 : rand(-0.6, 0.6) * wide;
+          face.hold = mood === 'curious' ? rand(0.6, 1.5) : rand(1.2, 3.2);
+          if (Math.random() < 0.3) blink();
+        }
+        face.x += (face.tx - face.x) * ease(20, dt);
+        face.y += (face.ty - face.y) * ease(20, dt);
+        face.hx += (face.tx - face.hx) * ease(4.5, dt);
+        face.hy += (face.ty - face.hy) * ease(4.5, dt);
+
+        // Blink: fast close, slower open, sometimes doubled
+        if (live) face.nextBlink -= dt;
+        if (face.nextBlink <= 0) { blink(); face.again = Math.random() < 0.2; face.nextBlink = rand(2.4, 5.6); }
+        if (face.blinkT >= 0) {
+          face.blinkT += dt;
+          const b = face.blinkT;
+          face.lid = b < 0.07 ? b / 0.07 : b < 0.1 ? 1 : Math.max(0, 1 - (b - 0.1) / 0.15);
+          if (b > 0.25) { face.blinkT = -1; if (face.again) { face.again = false; blink(); } }
+        }
+
+        const g = clamp(brain.greet * 2, 0, 1);
+        face.smile += (Math.max(tune.smile, g) - face.smile) * ease(7, dt);
+        face.brow += (Math.max(tune.brow, g * 1.4) - face.brow) * ease(7, dt);
+
+        if (drag && drag.kind === 'head') {
+          const p = toArt(drag);
+          const a = Math.atan2(p.y - 312, p.x - 108);
+          face.pull += (clamp(wrapAngle(a - drag.startA) + drag.startPull, -0.5, 0.5) - face.pull) * ease(18, dt);
+          face.pullV = 0;
+        } else if (!holdPose) {
+          face.pullV += (-face.pull * 120 - face.pullV * 9) * dt;
+          face.pull += face.pullV * dt;
+        }
+        const cock = mood === 'curious' ? Math.sin(phase.t * 0.8) * 0.15 : Math.sin(phase.t * 0.7) * 0.03;
+        face.tilt += (cock + face.hx * sg * 0.07 + Math.sin(phase.t * 8) * g * 0.04 - face.tilt) * ease(6, dt);
+
+        for (const k of ['l', 'r']) {
+          const e = ears[k], s = k === 'l' ? -1 : 1;
+          if (drag && drag.ear === e) {
+            const p = toArt(drag);
+            const a = Math.atan2(p.y - e.py, p.x - e.px);
+            e.a += (clamp(wrapAngle(a - drag.startA) + drag.startPull, -0.55, 0.55) - e.a) * ease(20, dt);
+            e.v = 0;
+          } else if (!(holdPose && e.held)) {
+            // Mostly still, with the occasional flick
+            const flick = Math.pow(Math.max(0, Math.sin(phase.ear * 0.55 + s * 0.8)), 24) * Math.sin(phase.ear * 14);
+            const goal = s * (flick * 0.16 * tune.ear + Math.sin(phase.t * 13) * g * 0.07) - body.ax * 0.00005 * sg;
+            e.v += ((goal - e.a) * 260 - e.v * 13) * dt;
+            e.a += e.v * dt;
+          }
+        }
+      }
+
+      const pieces = {
+        head: $('head'), torso: $('torso'), mask: $('face-mask'), muzzle: $('muzzle'), mouth: $('mouth'), nose: $('nose'),
+        browL: $('brow-left'), browR: $('brow-right'), eyeL: $('eye-left'), eyeR: $('eye-right'),
+        pupilL: $('pupil-left'), pupilR: $('pupil-right'), lidL: $('lid-left'), lidR: $('lid-right')
+      };
+      const put = (el, t) => el.setAttribute('transform', t);
+
+      function drawBody() {
+        const breath = Math.sin(phase.breath);
+        const deg = n2(body.rot / DEG);
+        const t = toW(150, AY);
+        put(pieces.torso, `translate(${n2(t.x)} ${n2(t.y)}) rotate(${deg}) scale(${(body.w * (1 + breath * 0.012)).toFixed(4)} ${(1 + breath * 0.006).toFixed(4)}) translate(-150 ${-AY})`);
+
+        // The head stays closer to level than the body does, as a real animal's would
+        const sg = Math.sign(body.w);
+        const n = toW(108, 312 - breath * 0.9);
+        const rot = body.rot * 0.4 + (face.tilt + face.pull) * sg;
+        put(pieces.head, `translate(${n2(n.x)} ${n2(n.y)}) rotate(${n2(rot / DEG)}) scale(${n2(body.w)} 1) translate(-108 -312)`);
+
+        // Parallax between face layers turns the head towards what it looks at
+        const gx = face.hx * sg, gy = face.hy;
+        const shift = (el, k, dy = 0) => put(el, `translate(${n2(gx * k)} ${n2(gy * k * 0.8 + dy)})`);
+        const lift = face.brow * 4 + Math.max(0, -face.y) * 2 - face.lid * 1.5;
+        shift(pieces.mask, 2);
+        shift(pieces.eyeL, 3); shift(pieces.eyeR, 3);
+        shift(pieces.browL, 3, -lift * (mood === 'curious' ? 0.2 : 1)); shift(pieces.browR, 3, -lift);
+        shift(pieces.muzzle, 5.5, -face.smile * 0.8);
+        shift(pieces.nose, 1.4);
+        const laugh = brain.greet > 0 ? Math.abs(Math.sin(phase.t * 9)) * 0.16 : 0;
+        put(pieces.mouth, `translate(90 298) scale(${n2(1 + face.smile * 0.05)} ${n2(0.86 + face.smile * 0.22 + laugh)}) translate(-90 -298)`);
+        for (const k of ['l', 'r']) {
+          const e = ears[k];
+          put(e.el, `translate(${n2(-gx * 2.5)} ${n2(-gy * 1.5)}) rotate(${n2(e.a / DEG)} ${e.px} ${e.py})`);
+        }
+
+        const ex = face.x * sg * 4.2, ey = face.y * 6 - 2.5;
+        put(pieces.pupilL, `translate(${n2(ex)} ${n2(ey)})`);
+        put(pieces.pupilR, `translate(${n2(ex)} ${n2(ey)})`);
+        // Upper lids rest slightly lower when looking down
+        const lid = clamp(Math.max(face.lid, 0.06 + Math.max(0, face.y) * 0.12 + face.smile * 0.05), 0, 1);
+        put(pieces.lidL, `translate(0 ${n2(lid * 43)})`);
+        put(pieces.lidR, `translate(0 ${n2(lid * 43)})`);
+      }
+
+      // ================================================================
+      // VINE DRAWING, LEAVES
+      // ================================================================
+      const LEAF = 'M0 0C5-9 17-12 30-3C20 6 8 8 0 0Z';
+      const vineEls = { edge: $('vine-edge'), core: $('vine-core'), light: $('vine-light'), twist: $('vine-twist'), hit: $('vine-hit') };
+      let vineLeaves = [];
+      const GREENS = ['#4f7f1c', '#5f9626', '#3f6c1b', '#76a832'];
+
+      function makeLeaf(parent, color) {
+        const g = make('g', {}, parent);
+        make('path', { d: LEAF, fill: color, stroke: '#2f4a18', 'stroke-width': 0.8 }, g);
+        make('path', { d: 'M2 0C10-2 18-4 27-3', fill: 'none', stroke: '#a9cc5c', 'stroke-width': 0.8, opacity: 0.8 }, g);
+        return g;
+      }
+
+      function buildVineLeaves() {
+        const max = (nodes.length - 2) * SEG;
+        while (vineLeaves.length && vineLeaves[vineLeaves.length - 1].s > max) vineLeaves.pop().el.remove();
+        for (;;) {
+          const i = vineLeaves.length;
+          const s = 175 + i * 67 + (i * 37) % 29;
+          if (s > max) break;
+          vineLeaves.push({ s, side: i % 2 ? 1 : -1, size: 0.62 + (i * 53 % 40) / 100, a: 0, v: 0, el: makeLeaf($('vine-leaves'), GREENS[i % 4]) });
+        }
+      }
+
+      function drawVine(dt) {
+        const end = (nodes.length - 1) * SEG;
+        let main = '', light = '', twist = '';
+        for (let s = 0; s <= end; s += 13) {
+          const p = ropeAt(s), nx = Math.cos(p.a), ny = Math.sin(p.a), c = s ? 'L' : 'M';
+          const tw = Math.sin(s * 0.055) * 3.6;
+          main += `${c}${n2(p.x)} ${n2(p.y)}`;
+          light += `${c}${n2(p.x - nx * 1.9)} ${n2(p.y - ny * 1.9)}`;
+          twist += `${c}${n2(p.x + nx * tw)} ${n2(p.y + ny * tw)}`;
+        }
+        vineEls.edge.setAttribute('d', main);
+        vineEls.core.setAttribute('d', main);
+        vineEls.hit.setAttribute('d', main);
+        vineEls.light.setAttribute('d', light);
+        vineEls.twist.setAttribute('d', twist);
+        for (const l of vineLeaves) {
+          const n = nodes[Math.min(nodes.length - 1, Math.round(l.s / SEG))];
+          const p = ropeAt(l.s);
+          l.v += ((clamp(-n.vx * 0.0016, -0.7, 0.7) + Math.sin(phase.t * 1.7 + l.s) * 0.06 - l.a) * 70 - l.v * 7) * dt;
+          l.a += l.v * dt;
+          const rot = (p.a + l.a) / DEG + l.side * 32;
+          put(l.el, `translate(${n2(p.x)} ${n2(p.y)}) rotate(${n2(rot)}) scale(${n2(l.side * l.size)} ${n2(l.size)})`);
+        }
+      }
+
+      const falling = [];
+      function shedLeaves(x, y, count) {
+        if (reducedMotion.matches) return;
+        for (let i = 0; i < count && falling.length < 24; i++) {
+          falling.push({
+            x: x + rand(-24, 24), y: y + rand(-70, 30), vx: rand(-90, 90), vy: rand(-110, 0),
+            a: rand(0, 360), p: rand(0, 6), size: rand(0.45, 0.8), life: 0,
+            el: makeLeaf($('falling-leaves'), GREENS[i % 4])
+          });
+        }
+      }
+
+      function updateFalling(dt) {
+        for (let i = falling.length - 1; i >= 0; i--) {
+          const f = falling[i];
+          f.life += dt; f.p += dt * 3.4;
+          // Broad side to the air: slow drift, side-slipping back and forth
+          f.vx += (Math.cos(f.p) * 70 - f.vx) * ease(2.2, dt);
+          f.vy += (72 + Math.abs(Math.sin(f.p)) * 46 - f.vy) * ease(2.6, dt);
+          f.x += f.vx * dt; f.y += f.vy * dt;
+          f.a += (f.vx * 0.9 + 30) * dt;
+          if (f.life > 4.5 || f.y > view.h + 30) { f.el.remove(); falling.splice(i, 1); continue; }
+          f.el.setAttribute('opacity', n2(clamp((4.5 - f.life) / 1.2, 0, 1)));
+          put(f.el, `translate(${n2(f.x)} ${n2(f.y)}) rotate(${n2(f.a)}) scale(${n2(f.size)} ${n2(f.size * (0.35 + 0.65 * Math.abs(Math.cos(f.p * 0.8))))})`);
+        }
+      }
+
+      // ================================================================
+      // MAIN LOOP
+      // ================================================================
+      const STEP = 1 / 240;
+      let acc = 0;
+
+      function advance(dt) {
+        if (!paused) {
+          think(dt);
+          acc += dt;
+          while (acc >= STEP) {
+            planGrips(STEP);
+            moveBody(STEP);
+            stepRope(STEP);
+            acc -= STEP;
+          }
+          poseBody(dt);
+          updateFalling(dt);
+        }
+        // Posing limbs and eye contact keep working while paused
+        for (const l of limbs) if (!paused || isDragged(l) || l.mode === 'free') updateLimb(l, dt);
+        if (!paused || (drag && drag.kind === 'tail')) updateTail(dt);
+        updateFace(dt, !paused);
+      }
+
+      // The camera rests near the vine and only pans when part of the monkey
+      // would otherwise leave the window
+      function aimCamera(dt) {
+        const root = toW(TAIL[0][0], TAIL[0][1]);
+        const core = [toW(-4, 240).x, toW(216, 250).x, toW(108, 140).x, toW(170, 440).x];
+        for (const p of tailPoints()) core.push(root.x + p.x * body.w * Math.cos(body.rot) - p.y * Math.sin(body.rot));
+        const all = core.concat(...limbs.map((l) => [l.x - 14, l.x + 14, l.ex - 12, l.ex + 12]));
+        const keep = (x, pts, margin) => {
+          const lo = Math.max(...pts) + margin - view.w / 2, hi = Math.min(...pts) - margin + view.w / 2;
+          return lo > hi ? (lo + hi) / 2 : clamp(x, lo, hi);
+        };
+        view.camX += (keep(-96 * body.c * view.pan, all, 22) - view.camX) * ease(9, dt);
+        view.camX += (keep(view.camX, core, 12) - view.camX) * ease(22, dt);
+      }
+
+      function render(dt) {
+        aimCamera(dt);
+        svg.setAttribute('viewBox', `${n2(view.camX - view.w / 2)} 0 ${n2(view.w)} ${n2(view.h)}`);
+        drawVine(paused ? 0 : dt);
+        drawTail();
+        for (const l of limbs) drawLimb(l);
+        drawBody();
+      }
+
+      let last = 0;
+      function frame(now) {
+        const dt = clamp((now - last) / 1000, 0, 0.05);
+        last = now;
+        advance(dt);
+        render(dt);
+        requestAnimationFrame(frame);
+      }
+
+      // ================================================================
+      // POINTER INPUT
+      // ================================================================
+      const PARTS = [
+        ['#ear-left', 'earL'], ['#ear-right', 'earR'], ['#front-arm, #front-hand', 'arm2'], ['#front-leg, #front-foot', 'leg1'],
+        ['#back-leg, #back-foot', 'leg2'], ['#tail', 'tail'], ['#head', 'head'],
+        ['#torso, #upper-arm, #upper-hand, #upper-hand-open, #front-fist', 'body'], ['#vine', 'vine']
+      ];
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        const hit = PARTS.find(([sel]) => e.target.closest(sel));
+        if (!hit) return;
+        e.preventDefault();
+        const p = toWorld(e), art = toArt(p), kind = hit[1];
+        drag = { kind, id: e.pointerId, x: p.x, y: p.y, sx: e.clientX, sy: e.clientY, moved: false };
+        const pivot = (px, py, pull) => { drag.startA = Math.atan2(art.y - py, art.x - px); drag.startPull = pull; };
+        if (kind === 'head') pivot(108, 312, face.pull);
+        else if (kind === 'tail') {
+          const q = tailLocal(p), dist = tailPoints().map((t) => Math.hypot(t.x - q.x, t.y - q.y));
+          drag.joint = Math.max(2, dist.indexOf(Math.min(...dist)));
+        } else if (kind === 'earL' || kind === 'earR') {
+          drag.ear = kind === 'earL' ? ears.l : ears.r;
+          pivot(drag.ear.px, drag.ear.py, drag.ear.a);
+        } else if (kind === 'body') {
+          drag.offX = p.x - body.x;
+          drag.offS = p.y - body.y;
+        } else if (kind === 'vine') {
+          drag.node = clamp(Math.round((p.y - ANCHOR_Y) / SEG), 4, nodes.length - 2);
+        }
+        mouse.x = e.clientX; mouse.y = e.clientY; mouse.age = 0;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (drag && e.pointerId !== drag.id) return;
+        mouse.x = e.clientX; mouse.y = e.clientY; mouse.age = 0;
+        if (!drag) return;
+        const p = toWorld(e);
+        if (!drag.moved) {
+          if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+          drag.moved = true;
+          svg.classList.add('is-dragging');
+          if (drag.kind === 'body' || drag.kind === 'vine') setPaused(false);
+          const limb = limbs.find((l) => l.name === drag.kind);
+          if (limb) { freeLimb(limb); limb.held = false; drag.limb = limb; }
+        }
+        drag.x = p.x; drag.y = p.y;
+        if (drag.kind === 'body') {
+          climbTo(p.y - drag.offS - ANCHOR_Y);
+          // Pulled well past the vine: swing round to the other side
+          const across = (p.x - body.x) * body.side;
+          if (across > 70) { spinAround(); drag.offX = p.x - body.x; }
+        }
+      });
+
+      // Touch has no hover, so the eyes follow a finger anywhere on the page.
+      // Touch events keep coming even when the browser cancels the pointer.
+      const lookAtTouch = (e) => {
+        const t = e.touches[0];
+        if (t && !drag) { mouse.x = t.clientX; mouse.y = t.clientY; mouse.age = 0; }
+      };
+      window.addEventListener('touchstart', lookAtTouch, { passive: true });
+      window.addEventListener('touchmove', lookAtTouch, { passive: true });
+
+      function endDrag(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        const d = drag;
+        drag = null;
+        svg.classList.remove('is-dragging');
+        if (!d.moved) {
+          if (e.type === 'pointerup') { setPaused(false); greet(); }
+          return;
+        }
+        if (d.limb) d.limb.held = holdPose;
+        if (d.ear) d.ear.held = holdPose;
+        if (d.kind === 'body') body.target = clamp(body.target, body.s - 60, body.s + 60);
+      }
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+
+      // Keeps touch browsers from claiming a drag as a pan and cancelling it
+      svg.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+
+      svg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (e.ctrlKey) return;
+        setPaused(false);
+        climbTo(body.target + clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * 0.35);
+      }, { passive: false });
+
+      // ================================================================
+      // CONTROLS
+      // ================================================================
+      function setPaused(v) {
+        paused = v;
+        const b = $('btn-pause');
+        b.setAttribute('aria-label', v ? 'Play' : 'Pause');
+        b.title = v ? 'Play (Space)' : 'Pause (Space)';
+        b.querySelector('use').setAttribute('href', v ? '#i-play' : '#i-pause');
+      }
+
+      function setHold(v) {
+        holdPose = v;
+        $('btn-hold').setAttribute('aria-pressed', v);
+        if (!v) { releaseHeld(); ears.l.held = ears.r.held = false; }
+      }
+
+      function setMood(m) {
+        mood = m;
+        brain.next = 0.3; brain.turn = 0; brain.scratching = 0; brain.greet = 0;
+        if (m === 'climb') {
+          const [lo, hi] = screenRange();
+          brain.dir = body.s - lo > hi - body.s ? -1 : 1;
+        } else {
+          body.target = clamp(body.target, body.s - 50, body.s + 50);
+        }
+        document.querySelectorAll('#mood-seg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mood === m));
+        releaseHeld();
+        setPaused(false);
+      }
+
+      function reset() {
+        setHold(false);
+        setMood('chill');
+        body.side = 1;
+        climbTo(homeS());
+      }
+
+      const act = (fn) => () => { setPaused(false); fn(); };
+      const up = act(() => climbTo(body.target - 60));
+      const down = act(() => climbTo(body.target + 60));
+      const around = act(spinAround);
+      $('btn-up').addEventListener('click', up);
+      $('btn-down').addEventListener('click', down);
+      $('btn-flip').addEventListener('click', around);
+      $('btn-greet').addEventListener('click', act(greet));
+      $('btn-hold').addEventListener('click', () => setHold(!holdPose));
+      $('btn-reset').addEventListener('click', reset);
+      $('btn-pause').addEventListener('click', () => setPaused(!paused));
+      $('mood-seg').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) setMood(b.dataset.mood);
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'ArrowUp') up();
+        else if (e.key === 'ArrowDown') down();
+        else if (e.key === 'ArrowLeft') { if (body.side < 0) around(); }
+        else if (e.key === 'ArrowRight') { if (body.side > 0) around(); }
+        else if (e.key === ' ' && !e.target.closest('button, a')) setPaused(!paused);
+        else return;
+        e.preventDefault();
+      });
+
+      // ================================================================
+      // START
+      // ================================================================
+      const homeS = () => lerp(view.minY, view.maxY, 0.35) - ANCHOR_Y;
+      layout();
+      body.s = body.target = homeS();
+      for (const l of limbs) { l.s = body.s + l.rest; }
+      poseBody(0);
+      arm2.mode = 'free'; arm2.px = gesture.x; arm2.py = gesture.y;
+      body.vx = 60;
+      nodes.forEach((n, i) => { n.vx = 60 * i * SEG / body.s; });
+      // Let the vine take the weight before the first visible frame
+      for (let i = 0; i < 120; i++) advance(1 / 60);
+      // Rotating the phone or resizing: rescale, and keep the same relative height
+      function relayout() {
+        const [a, b] = screenRange();
+        const f = b > a ? clamp((body.s - a) / (b - a), 0, 1) : 0.35;
+        const ahead = body.target - body.s;
+        layout();
+        const [lo, hi] = screenRange();
+        const shift = lerp(lo, hi, f) - body.s;
+        body.s += shift;
+        for (const l of limbs) l.s += shift;
+        body.target = clamp(body.s + ahead, lo, hi);
+        if (paused) { poseBody(0); for (const l of limbs) updateLimb(l, 0); }
+      }
+      const watcher = new ResizeObserver(relayout);
+      for (const el of [svg, document.querySelector('.topbar'), document.querySelector('.control-dock')]) watcher.observe(el);
+      window.addEventListener('resize', relayout);
+      requestAnimationFrame((now) => { last = now; frame(now); });
+    })();
+  </script>
+</body>
+</html>
