@@ -49,6 +49,10 @@ SUPPORTED HTML ATTRIBUTES
   - scale       : Holistic scale multiplier (0.25 to 2.0, default "0.55"). Proportionally
                   scales the train, steel rail & sleepers trackbed, gravel ballast, mountains,
                   signal post, celestial backdrop, stage height, and smoke plumes together.
+  - track       : Track profile: "flat" (default) | "arch" (hill/bridge curve) |
+                  "semicircle" (dramatic high circular dome end-to-end) |
+                  "valley" (sweeping U-curve) | "wave" (scenic S-curve end-to-end).
+                  When curved, each bogey & locomotive articulates independently along the rail!
   - size        : Base preset ("compact" | "footer" [default] | "hero"), multiplied by `scale`
   - transparent : "true" (blends smoke/train into host page bg) | "false" (draws sky bg)
   - direction   : "ltr" (left-to-right, default) | "rtl" (right-to-left)
@@ -67,6 +71,7 @@ PUBLIC JAVASCRIPT API (on the <realistic-train> DOM element)
   - el.reverse()                    // Brakes to halt, whistles, flips orientation, departs opposite way
   - el.blowWhistle()                // Emits vertical steam jet from dome + optional audio whistle
   - el.setScale(0.25..2.0)          // Proportionally scales train, track, background & smoke live
+  - el.setTrack('flat'|'arch'|'semicircle'|'valley'|'wave') // Switches straight or curved rail
   - el.setThrottle(0.15..1.0)       // Adjusts target cruise speed live
   - el.setMode('shuttle'|'passthrough')
   - el.setTheme('night'|'sunset'|'day')
@@ -554,6 +559,16 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
           <div class="segmented" id="mode-seg" role="group" aria-label="Track mode">
             <button type="button" data-mode="shuttle" class="active" title="Stops at stations near each side and reverses">Shuttle</button>
             <button type="button" data-mode="passthrough" title="Passes continuously across and returns from opposite side">Pass-Through</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="segmented" id="track-seg" role="group" aria-label="Track shape">
+            <button type="button" data-track="flat" class="active" title="Straight level track">Flat</button>
+            <button type="button" data-track="arch" title="Curved hill/bridge arch end-to-end">Arch</button>
+            <button type="button" data-track="semicircle" title="Dramatic almost-semicircle dome end-to-end">Semicircle</button>
+            <button type="button" data-track="valley" title="Sweeping valley U-curve end-to-end">Valley</button>
+            <button type="button" data-track="wave" title="Scenic rolling S-wave end-to-end">Wave</button>
           </div>
         </div>
 
@@ -1325,7 +1340,7 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
      */
     class RealisticTrainElement extends HTMLElement {
       static get observedAttributes() {
-        return ['direction', 'mode', 'theme', 'throttle', 'auto-loop', 'scale', 'size', 'transparent', 'brand-name', 'brand-url'];
+        return ['direction', 'mode', 'theme', 'throttle', 'auto-loop', 'scale', 'size', 'transparent', 'track', 'brand-name', 'brand-url'];
       }
 
       constructor() {
@@ -1343,9 +1358,11 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         this.autoLoop = true;
         this.theme = 'sunset';
         this.size = 'footer';      // 'compact' | 'footer' | 'hero'
+        this.track = 'flat';       // 'flat' | 'arch' | 'valley' | 'wave'
         this.transparent = false;
         this.userScale = 0.55;     // Holistic footer scale (scales train + track + bg + smoke)
         this.railOffsetBottom = 17;
+        this.curveAmp = 0;
         this.brandName = 'SRIKANTH';
         this.brandUrl = 'https://srikanth.nandiraju.com';
 
@@ -1409,6 +1426,7 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         if (this.stageEl) {
           this.stageEl.setAttribute('data-theme', this.theme);
           this.stageEl.setAttribute('data-size', this.size);
+          this.stageEl.setAttribute('data-track', this.track);
           this.stageEl.setAttribute('data-transparent', String(this.transparent));
           this.stageEl.style.setProperty('--s', String(this.userScale));
           this._handleResize();
@@ -1422,6 +1440,8 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         this.theme = (this.getAttribute('theme') || 'sunset').toLowerCase();
         const sz = (this.getAttribute('size') || 'footer').toLowerCase();
         this.size = (sz === 'compact' || sz === 'hero') ? sz : 'footer';
+        const trk = (this.getAttribute('track') || 'flat').toLowerCase();
+        this.track = (trk === 'arch' || trk === 'semicircle' || trk === 'valley' || trk === 'wave') ? trk : 'flat';
         this.transparent = this.getAttribute('transparent') === 'true';
         this.autoLoop = this.getAttribute('auto-loop') !== 'false';
         const thr = parseFloat(this.getAttribute('throttle'));
@@ -1494,7 +1514,10 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
 
       setTheme(theme) {
         this.theme = theme;
-        if (this.stageEl) this.stageEl.setAttribute('data-theme', theme);
+        if (this.stageEl) {
+          this.stageEl.setAttribute('data-theme', theme);
+          this._renderCurvedTrack();
+        }
       }
 
       setSize(size) {
@@ -1523,6 +1546,15 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
           if (this.mode === 'shuttle') {
             this.posX = Math.max(minX, Math.min(maxX, this.posX));
           }
+        }
+      }
+
+      setTrack(track) {
+        const trk = String(track || 'flat').toLowerCase();
+        this.track = (trk === 'arch' || trk === 'semicircle' || trk === 'valley' || trk === 'wave') ? trk : 'flat';
+        if (this.stageEl) {
+          this.stageEl.setAttribute('data-track', this.track);
+          this._handleResize();
         }
       }
 
@@ -1566,13 +1598,14 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
               width: 100%;
               --s: ${this.userScale};
               --base-stage-h: 162px;
+              --curve-pad-px: 0px;
               --base-rail-bottom: 30px;
               --base-track-h: 32px;
               --base-mtn-h: 76px;
               --base-sig-w: 14px;
               --base-sig-h: 62px;
               --base-glint-w: 135px;
-              height: calc(var(--base-stage-h) * var(--s));
+              height: calc(var(--base-stage-h) * var(--s) + var(--curve-pad-px));
               --rail-bottom: calc(var(--base-rail-bottom) * var(--s));
               --track-height: calc(var(--base-track-h) * var(--s));
               --mtn-height: calc(var(--base-mtn-h) * var(--s));
@@ -1582,6 +1615,23 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
               overflow: hidden;
               user-select: none;
               transition: background 0.6s ease;
+            }
+
+            .stage:not([data-track="flat"]) .track-assembly {
+              display: none;
+            }
+
+            .stage[data-track="flat"] .curved-track-svg {
+              display: none;
+            }
+
+            .curved-track-svg {
+              position: absolute;
+              inset: 0;
+              width: 100%;
+              height: 100%;
+              z-index: 12;
+              pointer-events: none;
             }
 
             /* === Size Presets (multiplied holistically by --s) === */
@@ -1798,12 +1848,31 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
               will-change: transform;
             }
 
-            /* Coupler Slack Dynamics (carriages bunch slightly on brake, stretch on acceleration) */
-            .car-1 { transform: translateX(calc(var(--slack-px, 0px) * -1)); }
-            .car-2 { transform: translateX(calc(var(--slack-px, 0px) * -2)); }
-            .car-3 { transform: translateX(calc(var(--slack-px, 0px) * -3)); }
-            .car-4 { transform: translateX(calc(var(--slack-px, 0px) * -4)); }
-            .car-5 { transform: translateX(calc(var(--slack-px, 0px) * -5)); }
+            /* Coupler Slack + Independent Per-Car Curve Articulation */
+            .loco-group {
+              transform-origin: 803px 200px;
+              transform: translateY(var(--car-dy, 0px)) rotate(var(--car-rot, 0deg));
+            }
+            .car-1 {
+              transform-origin: 564px 200px;
+              transform: translateX(calc(var(--slack-px, 0px) * -1)) translateY(var(--car-dy, 0px)) rotate(var(--car-rot, 0deg));
+            }
+            .car-2 {
+              transform-origin: 338px 200px;
+              transform: translateX(calc(var(--slack-px, 0px) * -2)) translateY(var(--car-dy, 0px)) rotate(var(--car-rot, 0deg));
+            }
+            .car-3 {
+              transform-origin: 112px 200px;
+              transform: translateX(calc(var(--slack-px, 0px) * -3)) translateY(var(--car-dy, 0px)) rotate(var(--car-rot, 0deg));
+            }
+            .car-4 {
+              transform-origin: 338px 200px;
+              transform: translateX(calc(var(--slack-px, 0px) * -4)) translateY(var(--car-dy, 0px)) rotate(var(--car-rot, 0deg));
+            }
+            .car-5 {
+              transform-origin: 112px 200px;
+              transform: translateX(calc(var(--slack-px, 0px) * -5)) translateY(var(--car-dy, 0px)) rotate(var(--car-rot, 0deg));
+            }
 
             /* Clickable Signature Brand Bogey (SRIKANTH -> srikanth.nandiraju.com) */
             .brand-bogey-link {
@@ -1950,7 +2019,7 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
             }
           </style>
 
-          <div class="stage" data-theme="${this.theme}" data-size="${this.size}" data-transparent="${this.transparent}">
+          <div class="stage" data-theme="${this.theme}" data-size="${this.size}" data-track="${this.track}" data-transparent="${this.transparent}">
             <div class="stars"></div>
             <div class="celestial-orb moon"></div>
             <div class="celestial-orb sun"></div>
@@ -1984,7 +2053,10 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
             <!-- Volumetric Smoke, Steam & Brake Sparks Canvas -->
             <canvas class="fx-canvas"></canvas>
 
-            <!-- Ultra-Realistic Trackbed -->
+            <!-- Curved End-to-End Trackbed SVG (active when track="arch|valley|wave") -->
+            <svg class="curved-track-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+            <!-- Flat Trackbed (active when track="flat") -->
             <div class="track-assembly">
               <div class="rail-headlight-glint"></div>
               <div class="rail-head"></div>
@@ -2015,9 +2087,20 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         this.crankPinCap = sr.querySelector('.crank-pin-cap');
         this.wristPinCap = sr.querySelector('.wrist-pin-cap');
 
-        // Signal lamps
+        // Signal lamps & curved track
         this.sigRed = sr.querySelector('.sig-red');
         this.sigGreen = sr.querySelector('.sig-green');
+        this.curvedTrackSvg = sr.querySelector('.curved-track-svg');
+
+        // Car articulation descriptors (wheelbase center X in full train SVG space)
+        this.carJoints = [
+          { el: sr.querySelector('.car-5'), midX: 112 },
+          { el: sr.querySelector('.car-4'), midX: 338 },
+          { el: sr.querySelector('.car-3'), midX: 112 + LOCO_SHIFT },
+          { el: sr.querySelector('.car-2'), midX: 338 + LOCO_SHIFT },
+          { el: sr.querySelector('.car-1'), midX: 564 + LOCO_SHIFT },
+          { el: sr.querySelector('.loco-group'), midX: 803 + LOCO_SHIFT }
+        ];
       }
 
       _updateSignalLamp(isGo) {
@@ -2038,9 +2121,23 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
       _handleResize() {
         if (!this.stageEl || !this.canvas) return;
         this.stageEl.style.setProperty('--s', String(this.userScale));
+
+        // Compute curve amplitude BEFORE reading final stage height so headroom matches exactly
+        const hostWidth = this.stageEl.clientWidth || window.innerWidth;
+        if (this.track === 'flat') {
+          this.curveAmp = 0;
+        } else if (this.track === 'semicircle') {
+          // Dramatic almost-semicircle circular dome end-to-end across the viewport
+          this.curveAmp = Math.min(hostWidth * 0.30, 310 * Math.max(0.70, this.userScale));
+        } else {
+          const baseCurve = this.size === 'hero' ? 105 : 72;
+          this.curveAmp = baseCurve * this.userScale;
+        }
+        this.stageEl.style.setProperty('--curve-pad-px', `${Math.round(this.curveAmp)}px`);
+
         const rect = this.stageEl.getBoundingClientRect();
-        this.stageWidth = rect.width || window.innerWidth;
-        this.stageHeight = rect.height || (162 * this.userScale);
+        this.stageWidth = rect.width || hostWidth;
+        this.stageHeight = rect.height || (162 * this.userScale + this.curveAmp);
 
         // Sync rail bottom offset with active size preset * holistic scale
         const railMap = { compact: 24, footer: 30, hero: 74 };
@@ -2069,6 +2166,117 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         const maxFitScale = (this.stageWidth * 0.72) / TRAIN_SVG_WIDTH;
         this.effectiveScale = Math.min(maxFitScale, responsiveScale * this.userScale);
         this.trainRenderWidth = TRAIN_SVG_WIDTH * this.effectiveScale;
+
+        this._renderCurvedTrack();
+      }
+
+      /**
+       * Samples the end-to-end rail curve at stage coordinate `worldX`.
+       * Returns { y: vertical offset in px (<= 0 lifts upward from baseline), slope: dy/dx }.
+       */
+      _sampleCurve(worldX) {
+        if (this.track === 'flat' || !this.curveAmp || !this.stageWidth) {
+          return { y: 0, slope: 0 };
+        }
+        const W = this.stageWidth;
+        const A = this.curveAmp;
+        const clampedX = Math.max(0, Math.min(W, worldX));
+        const t = clampedX / W;
+
+        if (this.track === 'semicircle') {
+          // Exact circular arc passing through (0, 0), (W/2, -A), (W, 0)
+          const halfW = W * 0.5;
+          const R = (halfW * halfW + A * A) / (2 * A);
+          const u = clampedX - halfW;
+          const rad = Math.sqrt(Math.max(1, R * R - u * u));
+          return {
+            y: (R - A) - rad,
+            slope: u / rad
+          };
+        }
+        if (this.track === 'arch') {
+          return {
+            y: -A * Math.sin(Math.PI * t),
+            slope: -(Math.PI * A / W) * Math.cos(Math.PI * t)
+          };
+        }
+        if (this.track === 'valley') {
+          return {
+            y: -A * (1 - Math.sin(Math.PI * t)),
+            slope: (Math.PI * A / W) * Math.cos(Math.PI * t)
+          };
+        }
+        // 'wave': smooth end-to-end S-curve
+        return {
+          y: -(A * 0.5) * (1 + Math.sin(2 * Math.PI * t)),
+          slope: -(Math.PI * A / W) * Math.cos(2 * Math.PI * t)
+        };
+      }
+
+      /**
+       * Generates the full-width curved railroad track SVG (ballast embankment,
+       * perpendicular wooden sleepers spaced by uniform arc length, steel rail web, and specular rail head).
+       */
+      _renderCurvedTrack() {
+        if (!this.curvedTrackSvg || this.track === 'flat') return;
+        const W = this.stageWidth || window.innerWidth;
+        const H = this.stageHeight || 160;
+        const baseRailY = H - this.railOffsetBottom;
+        const s = this.userScale;
+
+        this.curvedTrackSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+        const steps = Math.max(96, Math.round(W / 10));
+        const railPts = [];
+        for (let i = 0; i <= steps; i++) {
+          const x = (i / steps) * W;
+          const { y } = this._sampleCurve(x);
+          railPts.push([x, baseRailY + y]);
+        }
+
+        const railPath = railPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+        const ballastOffset = Math.max(5, 11 * s);
+        const ballastPath =
+          railPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${(p[1] + ballastOffset).toFixed(1)}`).join(' ') +
+          ` L${W},${H} L0,${H} Z`;
+
+        // Perpendicular wooden sleepers spaced evenly by true arc length along the curve
+        const sleeperStep = Math.max(10, 20 * s);
+        const sleeperW = Math.max(5, 10 * s);
+        const sleeperH = Math.max(4, 9 * s);
+        const sleeperOffY = Math.max(3, 6 * s);
+        let sleepersMarkup = '';
+        let x = 6;
+        while (x < W - 4) {
+          const { y, slope } = this._sampleCurve(x);
+          const ry = baseRailY + y + sleeperOffY;
+          const deg = (Math.atan(slope) * 180 / Math.PI).toFixed(2);
+          sleepersMarkup += `<rect x="${(x - sleeperW / 2).toFixed(1)}" y="${ry.toFixed(1)}" width="${sleeperW.toFixed(1)}" height="${sleeperH.toFixed(1)}" rx="1" fill="#4a3222" stroke="#24160e" stroke-width="0.7" transform="rotate(${deg} ${x.toFixed(1)} ${ry.toFixed(1)})"/>`;
+          x += sleeperStep / Math.sqrt(1 + slope * slope);
+        }
+
+        const railWebW = Math.max(2.5, 5.5 * s);
+        const railHeadW = Math.max(1.5, 3 * s);
+        const railGlintColor = this.theme === 'sunset' ? '#fdba74' : this.theme === 'day' ? '#f8fafc' : '#cbd5e1';
+
+        this.curvedTrackSvg.innerHTML = `
+          <defs>
+            <linearGradient id="curvedBallastGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3a3735"/>
+              <stop offset="35%" stop-color="#252324"/>
+              <stop offset="100%" stop-color="#070a12"/>
+            </linearGradient>
+          </defs>
+          <!-- Ballast Embankment -->
+          <path d="${ballastPath}" fill="url(#curvedBallastGrad)"/>
+          <!-- Wooden Sleepers -->
+          <g opacity="0.96">${sleepersMarkup}</g>
+          <!-- Steel Rail Web -->
+          <path d="${railPath}" fill="none" stroke="#1e293b" stroke-width="${railWebW.toFixed(1)}" transform="translate(0, ${Math.max(2, 4 * s).toFixed(1)})"/>
+          <!-- Brushed Steel Rail Head -->
+          <path d="${railPath}" fill="none" stroke="#475569" stroke-width="${(railHeadW + 1.2).toFixed(1)}" transform="translate(0, ${Math.max(1, 1.5 * s).toFixed(1)})"/>
+          <path d="${railPath}" fill="none" stroke="${railGlintColor}" stroke-width="${railHeadW.toFixed(1)}" transform="translate(0, ${Math.max(0.5, 0.8 * s).toFixed(1)})"/>
+        `;
       }
 
       _getLeftStopX() {
@@ -2182,6 +2390,14 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
           }
         } else if (this.state === 'idle') {
           this.velocity = 0;
+        }
+
+        // Subtle realistic grade gravity on curved hills/valleys (clamped so steep arcs never stall)
+        if (this.track !== 'flat' && (this.state === 'accelerating' || this.state === 'cruising')) {
+          const locoMidSvg = 803 + LOCO_SHIFT;
+          const flippedMid = this.direction === 1 ? locoMidSvg : (TRAIN_SVG_WIDTH - locoMidSvg);
+          const { slope } = this._sampleCurve(this.posX + flippedMid * (this.effectiveScale || 0.2));
+          accel += Math.max(-36, Math.min(36, slope * 58));
         }
 
         // Integrate velocity & position
@@ -2303,6 +2519,26 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         this.flipEl.style.transform = `scaleX(${this.direction})`;
         this.suspEl.style.setProperty('--dir-sign', String(this.direction));
 
+        // Independent Per-Car Articulation along Curved Track
+        if (this.carJoints) {
+          for (let i = 0; i < this.carJoints.length; i++) {
+            const joint = this.carJoints[i];
+            if (!joint.el) continue;
+            if (this.track === 'flat') {
+              joint.el.style.setProperty('--car-dy', '0px');
+              joint.el.style.setProperty('--car-rot', '0deg');
+            } else {
+              const flippedMid = this.direction === 1 ? joint.midX : (TRAIN_SVG_WIDTH - joint.midX);
+              const worldX = this.posX + flippedMid * s;
+              const { y, slope } = this._sampleCurve(worldX);
+              const svgDy = y / s;
+              const deg = Math.atan(slope) * (180 / Math.PI) * this.direction;
+              joint.el.style.setProperty('--car-dy', `${svgDy.toFixed(2)}px`);
+              joint.el.style.setProperty('--car-rot', `${deg.toFixed(2)}deg`);
+            }
+          }
+        }
+
         // CSS Custom Properties driving wheel rotation & suspension
         const bigDeg = (bigAngleRad * 180) / Math.PI;
         const smallDeg = ((this.distancePx / R_SMALL) * 180) / Math.PI;
@@ -2361,15 +2597,36 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
       }
 
       /**
-       * Converts a point in the train's SVG coordinate space to live stage canvas coordinates.
+       * Converts a point in the train's SVG coordinate space to live stage canvas coordinates,
+       * accounting for direction flip, holistic scale, and curved track tangent articulation.
        */
       _svgToStage(svgX, svgY) {
         const s = this.effectiveScale || 0.2;
         const flippedX = this.direction === 1 ? svgX : (TRAIN_SVG_WIDTH - svgX);
         const railScreenY = this.stageHeight - (this.railOffsetBottom || 17);
+        const baseX = this.posX + flippedX * s;
+        const baseY = railScreenY - (RAIL_Y - svgY) * s;
+
+        if (this.track === 'flat') {
+          return { x: baseX, y: baseY };
+        }
+
+        // Rotate point around the local car's rail pivot along the curve tangent
+        const locoPivotX = 803 + LOCO_SHIFT;
+        const usePivotX = svgX >= 680 + LOCO_SHIFT ? locoPivotX : svgX;
+        const flippedPivot = this.direction === 1 ? usePivotX : (TRAIN_SVG_WIDTH - usePivotX);
+        const pivotWorldX = this.posX + flippedPivot * s;
+        const { y: curveY, slope } = this._sampleCurve(pivotWorldX);
+        const theta = Math.atan(slope);
+
+        const dx = baseX - pivotWorldX;
+        const dy = baseY - railScreenY;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+
         return {
-          x: this.posX + flippedX * s,
-          y: railScreenY - (RAIL_Y - svgY) * s
+          x: pivotWorldX + dx * cosT - dy * sinT,
+          y: railScreenY + curveY + dx * sinT + dy * cosT
         };
       }
 
@@ -2574,6 +2831,7 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
       let running = true;
       let audioOn = false;
       let transparentOn = true;
+      let activeTrack = 'flat';
 
       function syncToggleUI() {
         toggleIcon.textContent = running ? '⏸' : '▶';
@@ -2626,6 +2884,15 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
         });
       });
 
+      document.querySelectorAll('#track-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#track-seg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeTrack = btn.dataset.track;
+          train.setTrack(activeTrack);
+        });
+      });
+
       document.querySelectorAll('#size-seg button').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('#size-seg button').forEach(b => b.classList.remove('active'));
@@ -2670,7 +2937,8 @@ ARCHITECTURE NOTES FOR CUSTOMIZATION
       const copyBtn = document.getElementById('btn-copy-snippet');
       copyBtn.addEventListener('click', async () => {
         const sc = (Number(scaleSlider.value) / 100).toFixed(2);
-        const snippet = `<footer>\n  <realistic-train scale="${sc}" transparent="${transparentOn}" direction="ltr" mode="shuttle" theme="sunset" throttle="0.72" auto-loop="true"></realistic-train>\n</footer>`;
+        const trackAttr = activeTrack !== 'flat' ? ` track="${activeTrack}"` : '';
+        const snippet = `<footer>\n  <realistic-train scale="${sc}"${trackAttr} transparent="${transparentOn}" direction="ltr" mode="shuttle" theme="sunset" throttle="0.72" auto-loop="true"></realistic-train>\n</footer>`;
         try {
           await navigator.clipboard.writeText(snippet);
           copyBtn.textContent = 'Copied ✓';

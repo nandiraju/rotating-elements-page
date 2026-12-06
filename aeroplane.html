@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+AI AGENT / DEVELOPER IMPLEMENTATION & PORTABILITY GUIDE: <banner-plane>
+================================================================================
+
+OVERVIEW
+  Self-contained Shadow-DOM Web Component (<banner-plane>) featuring a crisp
+  vector Piper Cub-style propeller aircraft towing a live-rippling swallowtail
+  sky-banner with fully configurable text, smooth GSAP flight physics, spinning
+  propeller blur, wingtip contrails, and optional clickable banner link.
+  All styles and animations are encapsulated in Shadow DOM (zero CSS leaks).
+
+HOW TO COPY INTO ANOTHER PROJECT (3 STEPS)
+  1. EXTRACT THE COMPONENT SCRIPT:
+     Copy everything between the HTML comment markers:
+       START_BANNER_PLANE_COMPONENT
+       ...
+       END_BANNER_PLANE_COMPONENT
+     Save it as `banner-plane.js` (strip outer <script> tags) and load it once.
+
+  2. OPTIONAL DEPENDENCY (GSAP):
+     Include GSAP 3.x for ultra-smooth ticker timing:
+       <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+     Note: GSAP is optional — automatically falls back to `requestAnimationFrame`.
+
+  3. DROP INTO ANY PAGE (FLIES FREELY OVER THE PAGE WITH ZERO BACKGROUND):
+     <banner-plane
+       text="WELCOME TO SRIKANTH.NANDIRAJU.COM"
+       href="https://srikanth.nandiraju.com"
+       plane="biplane"
+       direction="rtl"
+       path="wave"
+       scale="0.72"
+       speed="1">
+     </banner-plane>
+
+SUPPORTED HTML ATTRIBUTES
+  - text        : Banner message text (supports emojis/symbols; banner auto-sizes to fit!)
+  - href        : Optional URL — makes the towing banner clickable (opens in new tab)
+  - plane       : Aircraft style: "cub" (yellow/orange bush plane, default) |
+                  "biplane" (vintage blue & gold biplane with spinning fan)
+  - direction   : "rtl" (right-to-left, default) | "ltr" (left-to-right; text auto-unflips!)
+  - path        : "wave" (gentle aerial bob, default) | "swoop" (sweeping arc) | "straight"
+  - scale       : Holistic scale multiplier (0.35 to 1.8, default "0.72")
+  - speed       : Flight speed multiplier (0.3 to 2.5, default "1")
+  - altitude    : Vertical flight band (0.15 = top, 0.5 = middle [default], 0.8 = lower)
+  - text-color  : Banner text CSS color (default "#0f172a")
+  - banner-color: Banner cloth fill color (default "#ffffff")
+  - bar-color   : Leading spreader bar color (default "#e53935")
+
+PUBLIC JAVASCRIPT API (on the <banner-plane> element)
+  - el.setText("YOUR MESSAGE")
+  - el.setHref("https://...")
+  - el.setPlane("cub" | "biplane")
+  - el.setDirection("rtl" | "ltr")
+  - el.setPath("wave" | "swoop" | "straight")
+  - el.setScale(0.35..1.8)
+  - el.setSpeed(0.3..2.5)
+  - el.setAltitude(0.15..0.85)
+  - el.pause() / el.play() / el.restart()
+================================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Srikanandiraju — Sky Banner Aeroplane Component</title>
+  <meta name="description" content="Reusable vector aeroplane towing a billowing configurable sky-banner powered by GSAP and Web Components." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --page-bg: #081322;
+      --panel-bg: rgba(12, 22, 38, 0.8);
+      --panel-border: rgba(255, 255, 255, 0.13);
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    body.light-bg .title-group h1 { color: #0f172a; }
+    body.light-bg .title-group p { color: #475569; }
+    body.light-bg .back-link {
+      color: #334155;
+      background: rgba(255, 255, 255, 0.78);
+      border-color: rgba(15, 23, 42, 0.14);
+    }
+    body.light-bg .back-link:hover { color: #0f172a; background: #fff; }
+    body.light-bg .embed-details summary { color: #334155; }
+    body.light-bg .embed-details summary:hover { color: #0f172a; background: rgba(15, 23, 42, 0.06); }
+
+    .bg-swatches {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bg-swatches-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s, box-shadow 0.2s;
+      padding: 0;
+    }
+
+    .swatch:hover {
+      transform: scale(1.14);
+    }
+
+    .swatch.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+      transform: scale(1.1);
+    }
+
+    .page-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 28px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(12px);
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    .back-link:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(30, 41, 59, 0.78);
+    }
+
+    .title-group h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .title-group p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Interactive Controls */
+    .controls-shell {
+      padding: 18px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      z-index: 20;
+    }
+
+    .control-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+      max-width: 1180px;
+      width: 100%;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .dock-group:last-child {
+      border-right: none;
+      padding-right: 0;
+    }
+
+    .text-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .text-input-wrap label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .text-input {
+      appearance: none;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 10px;
+      width: 245px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .text-input:focus {
+      border-color: rgba(56, 189, 248, 0.7);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s, background 0.2s, border-color 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #7dd3fc;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.35);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .segmented button.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 78px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .slider-val {
+      font-family: 'JetBrains Mono', monospace;
+      color: #fff;
+      font-size: 11.5px;
+      min-width: 34px;
+    }
+
+    /* Embed Details */
+    .embed-details {
+      max-width: 1180px;
+      width: 100%;
+    }
+
+    .embed-details summary {
+      list-style: none;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      user-select: none;
+    }
+
+    .embed-details summary:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .embed-details summary::-webkit-details-marker { display: none; }
+
+    .embed-card {
+      margin-top: 10px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: rgba(12, 22, 38, 0.88);
+      border: 1px solid var(--panel-border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .embed-card pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      overflow-x: auto;
+    }
+
+    .embed-card code .tag { color: #38bdf8; }
+    .embed-card code .attr { color: #fbbf24; }
+    .embed-card code .val { color: #86efac; }
+
+    @media (max-width: 768px) {
+      .dock-group { border-right: none; padding-right: 0; }
+      .text-input { width: 190px; }
+      .embed-card { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand">
+        <a class="back-link" href="index.html">← Demos</a>
+        <div class="title-group">
+          <h1>&lt;banner-plane&gt; Component</h1>
+          <p>Vector bush plane · Live rippling cloth banner · Configurable text · Smooth GSAP flight physics</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Free-Flying Plane (no background container, no clouds) -->
+    <banner-plane
+      id="demoPlane"
+      text="SRIKANTH NANDIRAJU  ✦  CREATIVE ENGINEERING"
+      href="https://srikanth.nandiraju.com"
+      direction="rtl"
+      path="wave"
+      scale="0.72"
+      speed="1"
+      altitude="0.46">
+    </banner-plane>
+
+    <footer class="controls-shell">
+      <div class="control-dock">
+        <div class="dock-group">
+          <div class="text-input-wrap">
+            <label for="banner-text-input">Banner Text</label>
+            <input
+              id="banner-text-input"
+              class="text-input"
+              type="text"
+              value="SRIKANTH NANDIRAJU  ✦  CREATIVE ENGINEERING"
+              maxlength="72"
+              placeholder="Type your sky banner message..." />
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <button class="btn btn-primary" id="btn-play">⏸ Pause</button>
+          <button class="btn" id="btn-dir" title="Flip flight direction">⇄ R → L</button>
+        </div>
+
+        <div class="dock-group">
+          <div class="segmented" id="plane-seg" role="group" aria-label="Aircraft style">
+            <button type="button" data-plane="cub" class="active">Bush Plane</button>
+            <button type="button" data-plane="biplane">Biplane</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="segmented" id="path-seg" role="group" aria-label="Flight path">
+            <button type="button" data-path="straight">Straight</button>
+            <button type="button" data-path="wave" class="active">Wave</button>
+            <button type="button" data-path="swoop">Swoop</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="slider-wrap">
+            <span>Speed</span>
+            <input type="range" id="speed-slider" min="35" max="220" value="100" />
+            <span class="slider-val" id="speed-val">1.0×</span>
+          </div>
+          <div class="slider-wrap">
+            <span>Scale</span>
+            <input type="range" id="scale-slider" min="40" max="150" value="72" />
+            <span class="slider-val" id="scale-val">0.72×</span>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="bg-swatches" id="bg-swatches" role="group" aria-label="Test page background colors">
+            <span class="bg-swatches-label">Page BG</span>
+            <button type="button" class="swatch active" data-bg="#081322" data-light="false" title="Midnight Navy (#081322)" style="background:#081322;"></button>
+            <button type="button" class="swatch" data-bg="#ffffff" data-light="true" title="Pure White (#ffffff)" style="background:#ffffff;"></button>
+            <button type="button" class="swatch" data-bg="#f4f1ea" data-light="true" title="Warm Paper (#f4f1ea)" style="background:#f4f1ea;"></button>
+            <button type="button" class="swatch" data-bg="#7dd3fc" data-light="true" title="Sky Blue (#7dd3fc)" style="background:#7dd3fc;"></button>
+            <button type="button" class="swatch" data-bg="linear-gradient(135deg, #f97316 0%, #db2777 100%)" data-light="false" title="Sunset Gradient" style="background:linear-gradient(135deg, #f97316, #db2777);"></button>
+            <button type="button" class="swatch" data-bg="#064e3b" data-light="false" title="Deep Emerald (#064e3b)" style="background:#064e3b;"></button>
+            <button type="button" class="swatch" data-bg="#000000" data-light="false" title="Pure Black (#000000)" style="background:#000000;"></button>
+          </div>
+        </div>
+      </div>
+
+      <details class="embed-details">
+        <summary>▸ Reusable Web Component Tag &amp; JS API</summary>
+        <div class="embed-card">
+          <pre><code id="embed-preview"><span class="tag">&lt;banner-plane</span>
+  <span class="attr">text</span>=<span class="val">"SRIKANTH NANDIRAJU  ✦  CREATIVE ENGINEERING"</span>
+  <span class="attr">href</span>=<span class="val">"https://srikanth.nandiraju.com"</span>
+  <span class="attr">direction</span>=<span class="val">"rtl"</span>  <span class="attr">path</span>=<span class="val">"wave"</span>  <span class="attr">scale</span>=<span class="val">"0.72"</span><span class="tag">&gt;&lt;/banner-plane&gt;</span>
+
+// JS API: el.setText('HELLO WORLD') | el.setDirection('ltr') | el.setPath('swoop') | el.setScale(0.7)</code></pre>
+          <button class="btn" id="btn-copy">Copy Tag</button>
+        </div>
+      </details>
+    </footer>
+  </div>
+
+  <!-- START_BANNER_PLANE_COMPONENT -->
+  <!-- =====================================================================
+       REUSABLE WEB COMPONENT: <banner-plane>
+       Self-contained Shadow DOM component — portable to any HTML page.
+       Features vector Piper Cub aircraft, live sine-wave cloth banner physics,
+       configurable text (always left-to-right even when flying L->R),
+       spinning propeller motion blur, and smooth GSAP flight kinematics.
+       ===================================================================== -->
+  <script>
+  (() => {
+    const PLANE_W = 285;
+    const ROPE_W = 86;
+    const BANNER_START_X = PLANE_W + ROPE_W; // 371
+    const BANNER_H = 104;
+    const BANNER_TOP_Y = 26;
+    const SVG_H = 162;
+
+    class BannerPlaneElement extends HTMLElement {
+      static get observedAttributes() {
+        return ['text', 'href', 'plane', 'direction', 'path', 'scale', 'speed', 'altitude', 'text-color', 'banner-color', 'bar-color'];
+      }
+
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+
+        // Configurable properties
+        this.bannerText = 'SRIKANTH NANDIRAJU  ✦  CREATIVE ENGINEERING';
+        this.href = '';
+        this.planeStyle = 'cub'; // 'cub' | 'biplane'
+        this.direction = -1; // -1 = RTL (matches reference), +1 = LTR
+        this.flightPath = 'wave'; // 'straight' | 'wave' | 'swoop'
+        this.userScale = 0.72;
+        this.speedMult = 1.0;
+        this.altitude = 0.46; // 0.15..0.85 vertical position across viewport
+        this.textColor = '#0f172a';
+        this.bannerColor = '#ffffff';
+        this.barColor = '#e53935';
+
+        // Dynamic geometry & animation state
+        this.bannerLen = 460;
+        this.totalSvgW = BANNER_START_X + this.bannerLen + 20;
+        this.stageW = 1200;
+        this.stageH = 300;
+        this.progress = 0.28; // Start visible on screen right away!
+        this.elapsed = 0;
+        this.paused = false;
+
+        // Contrail wisps
+        this.contrails = [];
+        this.contrailTimer = 0;
+
+        this._tickBound = this._tick.bind(this);
+        this._resizeBound = this._handleResize.bind(this);
+      }
+
+      connectedCallback() {
+        this._syncAttributes();
+        this._computeBannerLength();
+        this._render();
+        this._cacheElements();
+        this._handleResize();
+        this._updateClothWave(0);
+        this._applyFlightFrame(0.016);
+
+        window.addEventListener('resize', this._resizeBound);
+        if (window.gsap) {
+          gsap.ticker.add(this._tickBound);
+        } else {
+          this._rafLoop();
+        }
+      }
+
+      disconnectedCallback() {
+        window.removeEventListener('resize', this._resizeBound);
+        if (window.gsap) {
+          gsap.ticker.remove(this._tickBound);
+        }
+        if (this._rafId) cancelAnimationFrame(this._rafId);
+      }
+
+      attributeChangedCallback(name, oldVal, newVal) {
+        if (oldVal === newVal) return;
+        this._syncAttributes();
+        if (!this.rigEl) return;
+
+        if (name === 'text' || name === 'href' || name === 'plane' || name === 'text-color' || name === 'banner-color' || name === 'bar-color') {
+          this._computeBannerLength();
+          this._rebuildBannerMarkup();
+        }
+        this._handleResize();
+      }
+
+      _syncAttributes() {
+        this.bannerText = this.getAttribute('text') ?? 'SRIKANTH NANDIRAJU  ✦  CREATIVE ENGINEERING';
+        this.href = this.getAttribute('href') || '';
+        const pl = (this.getAttribute('plane') || 'cub').toLowerCase();
+        this.planeStyle = pl === 'biplane' ? 'biplane' : 'cub';
+        const dir = (this.getAttribute('direction') || 'rtl').toLowerCase();
+        this.direction = dir === 'ltr' ? 1 : -1;
+        const p = (this.getAttribute('path') || 'wave').toLowerCase();
+        this.flightPath = (p === 'straight' || p === 'swoop') ? p : 'wave';
+        const sc = parseFloat(this.getAttribute('scale'));
+        if (!Number.isNaN(sc) && sc >= 0.3 && sc <= 2.2) this.userScale = sc;
+        const sp = parseFloat(this.getAttribute('speed'));
+        if (!Number.isNaN(sp) && sp >= 0.2 && sp <= 3.5) this.speedMult = sp;
+        const alt = parseFloat(this.getAttribute('altitude'));
+        if (!Number.isNaN(alt) && alt >= 0.1 && alt <= 0.9) this.altitude = alt;
+        this.textColor = this.getAttribute('text-color') || '#0f172a';
+        this.bannerColor = this.getAttribute('banner-color') || '#ffffff';
+        this.barColor = this.getAttribute('bar-color') || '#e53935';
+      }
+
+      _computeBannerLength() {
+        const len = (this.bannerText || '').length;
+        // Dynamically size banner to give text generous breathing room + swallowtail notch
+        this.bannerLen = Math.max(340, Math.min(820, 120 + len * 14.5));
+        this.totalSvgW = BANNER_START_X + this.bannerLen + 18;
+      }
+
+      // === Public API ===
+      setText(text) {
+        this.bannerText = String(text ?? '');
+        this._computeBannerLength();
+        this._rebuildBannerMarkup();
+        this._handleResize();
+      }
+
+      setHref(url) {
+        this.href = String(url || '');
+        this._rebuildBannerMarkup();
+      }
+
+      setPlane(style) {
+        this.planeStyle = String(style || 'cub').toLowerCase() === 'biplane' ? 'biplane' : 'cub';
+        this._rebuildBannerMarkup();
+      }
+
+      setDirection(dir) {
+        this.direction = String(dir).toLowerCase() === 'ltr' ? 1 : -1;
+        this._updateClothWave(this.elapsed);
+      }
+
+      setPath(path) {
+        const p = String(path || 'wave').toLowerCase();
+        this.flightPath = (p === 'straight' || p === 'swoop') ? p : 'wave';
+      }
+
+      setScale(val) {
+        const sc = parseFloat(val);
+        if (Number.isNaN(sc)) return;
+        this.userScale = Math.min(2.2, Math.max(0.3, sc));
+        if (this.rigEl) this._handleResize();
+      }
+
+      setSpeed(val) {
+        const sp = parseFloat(val);
+        if (!Number.isNaN(sp)) this.speedMult = Math.min(3.5, Math.max(0.2, sp));
+      }
+
+      setAltitude(val) {
+        const alt = parseFloat(val);
+        if (!Number.isNaN(alt)) this.altitude = Math.min(0.9, Math.max(0.1, alt));
+      }
+
+      pause() { this.paused = true; }
+      play() { this.paused = false; }
+      restart() { this.progress = 0; this.paused = false; }
+
+      _escapeXML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      _buildSVGInner() {
+        const safeText = this._escapeXML(this.bannerText);
+        const safeHref = this._escapeXML(this.href);
+
+        const bannerContent = `
+          <!-- Soft Banner Drop Shadow (gives crisp lift on pure white & light pages) -->
+          <path class="banner-shadow" d="" fill="rgba(15, 23, 42, 0.16)" transform="translate(0, 7)"/>
+          <!-- Main Billowing Swallowtail Cloth -->
+          <path class="banner-cloth" d="" fill="${this.bannerColor}" stroke="rgba(15, 23, 42, 0.22)" stroke-width="1.25"/>
+          <!-- Dynamic Rippling Light/Shade Folds -->
+          <path class="banner-shade" d="" fill="url(#clothShadeGrad)" opacity="0.55"/>
+          <!-- Configurable Banner Message: bends organically along the live cloth wave via <textPath> -->
+          <g class="banner-text-carrier">
+            <text
+              class="banner-text-el"
+              dominant-baseline="central"
+              fill="${this.textColor}"
+              font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+              font-size="22"
+              font-weight="800"
+              letter-spacing="1.4"><textPath href="#bannerTextPath" startOffset="50%" text-anchor="middle">${safeText}</textPath></text>
+          </g>
+          <!-- Leading Red Spreader Bar -->
+          <rect class="spreader-bar" x="${BANNER_START_X - 4}" y="${BANNER_TOP_Y - 3}" width="6.5" height="${BANNER_H + 6}" rx="3" fill="${this.barColor}" stroke="rgba(0,0,0,0.18)" stroke-width="0.7"/>
+        `;
+
+        const bannerWrapper = this.href
+          ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="banner-link" aria-label="${safeText}"><title>${safeText}</title>${bannerContent}</a>`
+          : `<g class="banner-static">${bannerContent}</g>`;
+
+        return `
+          <defs>
+            <!-- Live Centerline Wave Path for Organic Cloth Text Bending -->
+            <path id="bannerTextPath" class="banner-text-path" d="M ${BANNER_START_X + 12} ${BANNER_TOP_Y + BANNER_H * 0.52} L ${BANNER_START_X + this.bannerLen - 48} ${BANNER_TOP_Y + BANNER_H * 0.52}" fill="none"/>
+            <!-- Aircraft Fuselage & Wing Gradients (exact Piper Cub yellow/orange palette) -->
+            <linearGradient id="planeYellow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffe033"/>
+              <stop offset="48%" stop-color="#ffca18"/>
+              <stop offset="100%" stop-color="#e5a200"/>
+            </linearGradient>
+            <linearGradient id="planeOrange" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ff8c1a"/>
+              <stop offset="55%" stop-color="#eb6e00"/>
+              <stop offset="100%" stop-color="#c45100"/>
+            </linearGradient>
+            <linearGradient id="wingTopGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ff9924"/>
+              <stop offset="100%" stop-color="#df6200"/>
+            </linearGradient>
+            <linearGradient id="cockpitGlass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#5cd4f7"/>
+              <stop offset="50%" stop-color="#1da1cc"/>
+              <stop offset="100%" stop-color="#0d6e94"/>
+            </linearGradient>
+            <linearGradient id="cockpitGlowNight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="100%" stop-color="#f59e0b"/>
+            </linearGradient>
+            <linearGradient id="glassReflection" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/>
+              <stop offset="45%" stop-color="#ffffff" stop-opacity="0.1"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="propBlurGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e293b" stop-opacity="0.08"/>
+              <stop offset="35%" stop-color="#1e293b" stop-opacity="0.42"/>
+              <stop offset="50%" stop-color="#0f172a" stop-opacity="0.68"/>
+              <stop offset="65%" stop-color="#1e293b" stop-opacity="0.42"/>
+              <stop offset="100%" stop-color="#1e293b" stop-opacity="0.08"/>
+            </linearGradient>
+            <linearGradient id="clothShadeGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.22"/>
+              <stop offset="22%" stop-color="#ffffff" stop-opacity="0"/>
+              <stop offset="44%" stop-color="#64748b" stop-opacity="0.18"/>
+              <stop offset="66%" stop-color="#ffffff" stop-opacity="0"/>
+              <stop offset="86%" stop-color="#64748b" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+            <!-- Vintage Blue & Gold Biplane Gradients -->
+            <linearGradient id="biplaneBlue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="45%" stop-color="#0ea5e9"/>
+              <stop offset="100%" stop-color="#0369a1"/>
+            </linearGradient>
+            <linearGradient id="biplaneGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="50%" stop-color="#fbbf24"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+            <linearGradient id="biplaneFanGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7dd3fc"/>
+              <stop offset="50%" stop-color="#bae6fd"/>
+              <stop offset="100%" stop-color="#60a5fa"/>
+            </linearGradient>
+          </defs>
+
+          <!-- ============================================================
+               DUAL-CONTRAST TOW CABLE & Y-BRIDLE (legible on white, black & color BGs)
+               ============================================================ -->
+          <g class="tow-rig-halo" fill="none" stroke="rgba(255, 255, 255, 0.42)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+            <line class="rope-main-h" x1="274" y1="86" x2="328" y2="86"/>
+            <line class="rope-top-h" x1="328" y1="86" x2="${BANNER_START_X - 2}" y2="${BANNER_TOP_Y + 4}"/>
+            <line class="rope-bot-h" x1="328" y1="86" x2="${BANNER_START_X - 2}" y2="${BANNER_TOP_Y + BANNER_H - 4}"/>
+          </g>
+          <g class="tow-rig" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line class="rope-main" x1="274" y1="86" x2="328" y2="86"/>
+            <line class="rope-top" x1="328" y1="86" x2="${BANNER_START_X - 2}" y2="${BANNER_TOP_Y + 4}"/>
+            <line class="rope-bot" x1="328" y1="86" x2="${BANNER_START_X - 2}" y2="${BANNER_TOP_Y + BANNER_H - 4}"/>
+          </g>
+
+          <!-- ============================================================
+               BILLOWING SWALLOWTAIL BANNER
+               ============================================================ -->
+          <g class="banner-group">
+            ${bannerWrapper}
+          </g>
+
+          <!-- ============================================================
+               VECTOR AIRCRAFT (Selectable: 'cub' Bush Plane | 'biplane' Vintage Biplane)
+               ============================================================ -->
+          ${this.planeStyle === 'biplane' ? this._buildBiplaneSVG() : this._buildCubSVG()}
+        `;
+      }
+
+      _buildBiplaneSVG() {
+        /* Vintage Blue & Gold Biplane matching uploaded reference (drawn facing LEFT / RTL) */
+        return `
+          <g class="aircraft-group biplane-group">
+            <!-- Spinning Light-Blue 2-Blade Propeller Fan + Translucent Motion Disc -->
+            <g class="propeller-assembly" transform="translate(22, 86)">
+              <ellipse class="biplane-fan-disc" cx="0" cy="0" rx="5.5" ry="52" fill="url(#biplaneFanGrad)" opacity="0.28"/>
+              <g class="biplane-fan-blade">
+                <!-- Upper & Lower Sculpted Paddle Fan Blades -->
+                <path d="M 0 -4 C -5 -18, -6 -40, -1 -51 C 3 -53, 6 -42, 4 -22 C 3 -12, 2 -6, 0 -4 Z" fill="url(#biplaneFanGrad)" stroke="#38bdf8" stroke-width="0.8"/>
+                <path d="M 0 4 C -5 18, -6 40, -1 51 C 3 53, 6 42, 4 22 C 3 12, 2 6, 0 4 Z" fill="url(#biplaneFanGrad)" stroke="#38bdf8" stroke-width="0.8"/>
+              </g>
+            </g>
+
+            <!-- Rear Tailwheel Strut & Ring Wheel -->
+            <line x1="252" y1="98" x2="252" y2="118" stroke="#111c4e" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="252" cy="121" r="7.5" fill="#111c4e"/>
+            <circle cx="252" cy="121" r="3.4" fill="#93c5fd"/>
+
+            <!-- Main Front Landing Gear Strut & Tire (subtle rim keeps it crisp on pure black) -->
+            <path d="M 88 108 L 83 134" stroke="#111c4e" stroke-width="9" stroke-linecap="round"/>
+            <circle cx="83" cy="138" r="14.5" fill="#111c4e" stroke="rgba(148, 163, 184, 0.35)" stroke-width="1"/>
+            <circle cx="83" cy="138" r="6.2" fill="#e0f2fe"/>
+
+            <!-- Vintage Vertical Tail Fin (Orange Leading Half + Yellow Rear Half + Navy Rudder Bar) -->
+            <path d="M 225 79 C 234 62, 245 48, 255 47 L 258 97 L 222 95 Z" fill="#ff9f1c"/>
+            <path d="M 255 47 C 268 48, 281 66, 282 88 C 282 97, 272 103, 258 103 L 255 47 Z" fill="#ffd54f"/>
+            <!-- Dark Navy Vertical Rudder Bar -->
+            <path d="M 251 47 L 259 47 L 263 103 L 254 103 Z" fill="#111c4e"/>
+
+            <!-- Aerodynamic Cerulean Blue Fuselage with Open Cockpit Cutout -->
+            <path d="M 48 68
+                     C 76 64, 108 63, 128 65
+                     C 138 66, 142 74, 154 74
+                     C 166 74, 170 67, 179 67
+                     C 202 68, 232 74, 256 80
+                     L 256 97
+                     C 218 108, 168 117, 114 114
+                     C 80 112, 58 104, 48 99 Z"
+                  fill="url(#biplaneBlue)"/>
+
+            <!-- Darker Navy-Blue Horizontal Racing Band -->
+            <path d="M 48 80 L 255 83 L 255 91 L 48 90 Z" fill="#1565a8" opacity="0.92"/>
+            <!-- Shaded Lower Belly Curve -->
+            <path d="M 52 98 C 94 112, 166 113, 255 96 C 218 109, 164 117, 112 114 C 80 112, 60 105, 52 98 Z" fill="#0c4a6e" opacity="0.55"/>
+
+            <!-- Dark Navy Radial Engine Nose Cowling with Cooling Bars -->
+            <rect x="31" y="69" width="20" height="31" rx="6" fill="#111c4e"/>
+            <rect x="44" y="65" width="7" height="39" rx="3" fill="#111c4e"/>
+            <rect x="36" y="74" width="3.2" height="21" rx="1.5" fill="#1e3a8a"/>
+            <rect x="41" y="74" width="3.2" height="21" rx="1.5" fill="#1e3a8a"/>
+            <!-- Nose Spinner Hub -->
+            <circle cx="27" cy="86" r="5" fill="#111c4e"/>
+
+            <!-- Dark Navy Interplane N-Struts Connecting Upper & Lower Wings -->
+            <path d="M 96 47 L 80 107 L 116 48 L 132 108" fill="none" stroke="#111c4e" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <!-- Upper Golden-Yellow Wing -->
+            <ellipse cx="107" cy="46" rx="36" ry="8.5" fill="url(#biplaneGold)" stroke="#d97706" stroke-width="0.9"/>
+            <path d="M 80 43 C 96 40, 118 40, 134 43" fill="none" stroke="#fef9c3" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+
+            <!-- Lower Golden-Yellow Wing -->
+            <ellipse cx="122" cy="110" rx="36" ry="8.5" fill="url(#biplaneGold)" stroke="#d97706" stroke-width="0.9"/>
+            <path d="M 95 107 C 111 104, 133 104, 149 107" fill="none" stroke="#fef9c3" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+          </g>
+        `;
+      }
+
+      _buildCubSVG() {
+        return `
+          <!-- ============================================================
+               VECTOR PIPER CUB TOW AEROPLANE (Drawn facing LEFT / RTL)
+               ============================================================ -->
+          <g class="aircraft-group">
+            <!-- Spinning Propeller Motion Blur Disc + Sharp Blade -->
+            <g class="propeller-assembly" transform="translate(15, 92)">
+              <ellipse class="prop-blur" cx="0" cy="0" rx="3.4" ry="48" fill="url(#propBlurGrad)"/>
+              <ellipse class="prop-blade" cx="0" cy="0" rx="2.0" ry="47" fill="#1e293b"/>
+            </g>
+
+            <!-- Rear Tailwheel Strut & Tire -->
+            <line x1="274" y1="87" x2="281" y2="100" stroke="#e5a200" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="281.5" cy="101.5" r="4.8" fill="#1e293b"/>
+            <circle cx="281.5" cy="101.5" r="1.8" fill="#94a3b8"/>
+
+            <!-- Main Landing Gear Strut & Tire -->
+            <polygon points="62,115 88,116 69,138 63,136" fill="url(#planeOrange)"/>
+            <circle cx="66" cy="141" r="11.5" fill="#1e293b"/>
+            <circle cx="66" cy="141" r="6.2" fill="#ffd21f" stroke="#c45100" stroke-width="1.2"/>
+            <circle cx="66" cy="141" r="2.2" fill="#1e293b"/>
+
+            <!-- Main Fuselage + Sweeping Vertical Tail Fin (Yellow) -->
+            <path d="M 19 86
+                     C 20 79, 32 76, 48 75
+                     L 150 60
+                     L 228 62
+                     C 236 62, 240 55, 246 40
+                     C 254 20, 266 7, 276 7
+                     C 286 7, 290 22, 292 44
+                     C 294 64, 292 80, 281 86
+                     C 268 92, 224 99, 162 108
+                     C 116 115, 72 121, 40 116
+                     C 24 113, 18 103, 19 86 Z"
+                  fill="url(#planeYellow)" stroke="rgba(180, 83, 9, 0.2)" stroke-width="1"/>
+
+            <!-- Iconic Tapered Burnt-Orange Side Racing Stripe -->
+            <path d="M 19 88
+                     L 287 82
+                     C 283 87, 270 91, 246 95
+                     L 155 108
+                     L 19 102 Z"
+                  fill="url(#planeOrange)"/>
+
+            <!-- Horizontal Tail Stabilizer Accent -->
+            <rect x="236" y="75" width="43" height="5.5" rx="2.75" fill="url(#planeOrange)"/>
+
+            <!-- Cockpit Canopy Windows (Curved Bush-Plane Silhouette) -->
+            <path class="cockpit-glass" d="M 52 76 L 69 57 L 122 57 C 138 57, 147 64, 147 74 C 147 83, 136 86, 118 86 L 56 85 Z"
+                  fill="url(#cockpitGlass)" stroke="#1e293b" stroke-width="2"/>
+            <!-- Specular Glass Reflection -->
+            <path d="M 57 76 L 71 60 L 106 60 L 92 82 L 58 82 Z" fill="url(#glassReflection)"/>
+            <!-- Cockpit Window Mullions -->
+            <line x1="75" y1="57" x2="62" y2="85" stroke="#1e293b" stroke-width="2.2"/>
+            <line x1="103" y1="57" x2="103" y2="86" stroke="#1e293b" stroke-width="2.2"/>
+
+            <!-- High Airfoil Wing (Orange) -->
+            <path d="M 65 55 C 65 48, 76 46, 98 46 C 122 46, 144 50, 160 56 C 163 57, 162 60, 156 60 L 72 59 C 66 59, 65 57, 65 55 Z"
+                  fill="url(#wingTopGrad)" stroke="rgba(124, 45, 18, 0.25)" stroke-width="0.9"/>
+            <path d="M 74 50 C 95 49, 122 51, 146 55" fill="none" stroke="#fed7aa" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+
+            <!-- V-Shaped Silver Wing Struts (exact match to reference!) -->
+            <path d="M 73 59 L 90 116 L 106 59" fill="none" stroke="#dbeafe" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 73 59 L 90 116 L 106 59" fill="none" stroke="#94a3b8" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+
+            <!-- Nose Spinner Cone -->
+            <path d="M 19 86 C 11 86, 6 89, 6 92 C 6 95, 11 98, 19 98 Z" fill="#1e293b"/>
+            <ellipse cx="12" cy="90.5" rx="3" ry="1.2" fill="#64748b" opacity="0.7"/>
+
+            <!-- Night Navigation Strobe Light on Wingtip -->
+            <circle class="nav-strobe" cx="72" cy="54" r="3" fill="#ef4444"/>
+          </g>
+        `;
+      }
+
+      _render() {
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              position: fixed;
+              inset: 0;
+              width: 100vw;
+              height: 100vh;
+              pointer-events: none;
+              z-index: 30;
+              display: block;
+              overflow: hidden;
+              user-select: none;
+            }
+
+            /* Flying Plane + Banner Rig (no background container, no clouds) */
+            .plane-rig {
+              position: absolute;
+              left: 0;
+              top: 0;
+              transform-origin: 0 0;
+              will-change: transform;
+              pointer-events: none;
+            }
+
+            .plane-flip {
+              transform-origin: center center;
+              will-change: transform;
+            }
+
+            .plane-svg {
+              display: block;
+              overflow: visible;
+              filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22));
+            }
+
+            /* High-Speed Propeller Animation */
+            @keyframes propSpin {
+              0%   { transform: scaleY(1);    opacity: 0.94; }
+              50%  { transform: scaleY(0.14); opacity: 0.42; }
+              100% { transform: scaleY(1);    opacity: 0.94; }
+            }
+
+            @keyframes fanSpin {
+              0%   { transform: scaleY(1);     opacity: 0.96; }
+              25%  { transform: scaleY(0.45);  opacity: 0.65; }
+              50%  { transform: scaleY(-0.12); opacity: 0.38; }
+              75%  { transform: scaleY(-0.55); opacity: 0.68; }
+              100% { transform: scaleY(-1);    opacity: 0.96; }
+            }
+
+            @keyframes discPulse {
+              0%, 100% { opacity: 0.22; transform: scaleX(0.9); }
+              50%      { opacity: 0.42; transform: scaleX(1.15); }
+            }
+
+            .prop-blade {
+              transform-box: fill-box;
+              transform-origin: center;
+              animation: propSpin 0.055s linear infinite;
+            }
+
+            .biplane-fan-blade {
+              transform-box: fill-box;
+              transform-origin: center;
+              animation: fanSpin 0.095s linear infinite;
+            }
+
+            .biplane-fan-disc {
+              transform-box: fill-box;
+              transform-origin: center;
+              animation: discPulse 0.095s linear infinite;
+            }
+
+            .nav-strobe {
+              display: none;
+            }
+
+            .banner-link {
+              pointer-events: auto;
+              cursor: pointer;
+              outline: none;
+            }
+
+            .banner-link:hover .banner-cloth {
+              filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.7));
+            }
+          </style>
+
+          <div class="plane-rig">
+            <div class="plane-flip">
+              <svg class="plane-svg" viewBox="0 0 ${this.totalSvgW} ${SVG_H}" width="${this.totalSvgW}" height="${SVG_H}" xmlns="http://www.w3.org/2000/svg">
+                ${this._buildSVGInner()}
+              </svg>
+            </div>
+          </div>
+        `;
+      }
+
+      _rebuildBannerMarkup() {
+        if (!this.planeSvg) return;
+        this.planeSvg.setAttribute('viewBox', `0 0 ${this.totalSvgW} ${SVG_H}`);
+        this.planeSvg.setAttribute('width', String(this.totalSvgW));
+        this.planeSvg.innerHTML = this._buildSVGInner();
+        this._cacheBannerNodes();
+        this._updateClothWave(this.elapsed);
+      }
+
+      _cacheElements() {
+        const sr = this.shadowRoot;
+        this.rigEl = sr.querySelector('.plane-rig');
+        this.flipEl = sr.querySelector('.plane-flip');
+        this.planeSvg = sr.querySelector('.plane-svg');
+        this._cacheBannerNodes();
+      }
+
+      _cacheBannerNodes() {
+        const sr = this.shadowRoot;
+        this.bannerCloth = sr.querySelector('.banner-cloth');
+        this.bannerShadow = sr.querySelector('.banner-shadow');
+        this.bannerShade = sr.querySelector('.banner-shade');
+        this.bannerTextCarrier = sr.querySelector('.banner-text-carrier');
+        this.bannerTextPath = sr.querySelector('.banner-text-path');
+        this.spreaderBar = sr.querySelector('.spreader-bar');
+        this.ropeTop = sr.querySelector('.rope-top');
+        this.ropeBot = sr.querySelector('.rope-bot');
+        this.ropeTopH = sr.querySelector('.rope-top-h');
+        this.ropeBotH = sr.querySelector('.rope-bot-h');
+      }
+
+      _handleResize() {
+        this.stageW = window.innerWidth;
+        this.stageH = window.innerHeight;
+
+        // Keep proportions sleek on both wide desktops and mobile screens
+        const responsiveFit = Math.min(1, Math.max(0.45, this.stageW / 980));
+        this.effectiveScale = responsiveFit * this.userScale;
+        this.renderW = this.totalSvgW * this.effectiveScale;
+        this.renderH = SVG_H * this.effectiveScale;
+      }
+
+      _rafLoop() {
+        let last = performance.now();
+        const loop = (now) => {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          this._tick(0, dt * 1000);
+          this._rafId = requestAnimationFrame(loop);
+        };
+        this._rafId = requestAnimationFrame(loop);
+      }
+
+      /**
+       * Computes travelling sine-wave cloth banner path for realistic aerodynamic fluttering.
+       */
+      _updateClothWave(t) {
+        if (!this.bannerCloth) return;
+        const x0 = BANNER_START_X;
+        const L = this.bannerLen;
+        const yTop0 = BANNER_TOP_Y;
+        const yBot0 = BANNER_TOP_Y + BANNER_H;
+        const notchDepth = 42;
+        const segs = 24;
+
+        // Wave speed increases smoothly with flight speed
+        const phase = t * (4.8 + this.speedMult * 2.4);
+
+        const topPts = [];
+        const botPts = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs; // 0 at leading bar, 1 at trailing swallowtail tips
+          const x = x0 + u * L;
+          // Amplitude grows smoothly from rigid leading spreader bar (u=0) to trailing tail (u=1)
+          const amp = (1.8 + 8.5 * Math.pow(u, 1.15)) * Math.min(1.4, 0.7 + this.speedMult * 0.35);
+          const wave = Math.sin(u * Math.PI * 2.35 - phase) * amp;
+          const secondary = Math.sin(u * Math.PI * 4.8 - phase * 1.45) * (amp * 0.22);
+          const dy = wave + secondary;
+          topPts.push([x, yTop0 + dy]);
+          botPts.push([x, yBot0 + dy]);
+        }
+
+        // Swallowtail V-notch center point
+        const notchU = Math.max(0, 1 - notchDepth / L);
+        const notchAmp = (1.8 + 8.5 * Math.pow(notchU, 1.15)) * Math.min(1.4, 0.7 + this.speedMult * 0.35);
+        const notchDy = Math.sin(notchU * Math.PI * 2.35 - phase) * notchAmp;
+        const notchX = x0 + L - notchDepth;
+        const notchY = (yTop0 + yBot0) * 0.5 + notchDy;
+
+        let d = `M ${topPts[0][0].toFixed(1)} ${topPts[0][1].toFixed(1)}`;
+        for (let i = 1; i <= segs; i++) {
+          d += ` L ${topPts[i][0].toFixed(1)} ${topPts[i][1].toFixed(1)}`;
+        }
+        d += ` L ${notchX.toFixed(1)} ${notchY.toFixed(1)}`;
+        for (let i = segs; i >= 0; i--) {
+          d += ` L ${botPts[i][0].toFixed(1)} ${botPts[i][1].toFixed(1)}`;
+        }
+        d += ' Z';
+
+        this.bannerCloth.setAttribute('d', d);
+        if (this.bannerShadow) this.bannerShadow.setAttribute('d', d);
+        if (this.bannerShade) this.bannerShade.setAttribute('d', d);
+
+        // Gently sync leading spreader bar & bridle ropes to u=0 wave
+        const leadDy = topPts[0][1] - yTop0;
+        if (this.spreaderBar) this.spreaderBar.setAttribute('y', (yTop0 - 3 + leadDy).toFixed(1));
+        if (this.ropeTop) this.ropeTop.setAttribute('y2', (yTop0 + 4 + leadDy).toFixed(1));
+        if (this.ropeBot) this.ropeBot.setAttribute('y2', (yBot0 - 4 + leadDy).toFixed(1));
+        if (this.ropeTopH) this.ropeTopH.setAttribute('y2', (yTop0 + 4 + leadDy).toFixed(1));
+        if (this.ropeBotH) this.ropeBotH.setAttribute('y2', (yBot0 - 4 + leadDy).toFixed(1));
+
+        // Bend every character naturally along the exact live cloth centerline wave!
+        if (this.bannerTextPath && this.bannerTextCarrier) {
+          const textSegs = 20;
+          const uStart = 0.035;
+          const uEnd = Math.max(uStart + 0.2, 1 - (notchDepth + 10) / L);
+          const midY0 = (yTop0 + yBot0) * 0.5 + 1.5;
+          const waveScale = Math.min(1.4, 0.7 + this.speedMult * 0.35);
+
+          const sampleMid = (u) => {
+            const amp = (1.8 + 8.5 * Math.pow(u, 1.15)) * waveScale;
+            const w = Math.sin(u * Math.PI * 2.35 - phase) * amp;
+            const s2 = Math.sin(u * Math.PI * 4.8 - phase * 1.45) * (amp * 0.22);
+            return midY0 + w + s2;
+          };
+
+          const midX = x0 + L * ((uStart + uEnd) * 0.5);
+          let td = '';
+
+          if (this.direction === -1) {
+            // RTL (no outer flip): path runs left-to-right from uStart -> uEnd
+            this.bannerTextCarrier.removeAttribute('transform');
+            for (let i = 0; i <= textSegs; i++) {
+              const u = uStart + (i / textSegs) * (uEnd - uStart);
+              const px = x0 + u * L;
+              const py = sampleMid(u);
+              td += `${i === 0 ? 'M' : ' L'} ${px.toFixed(1)} ${py.toFixed(1)}`;
+            }
+          } else {
+            // LTR (outer scaleX(-1)): counter-flip carrier around midX and mirror path X so
+            // every glyph stays upright left-to-right while hugging the exact cloth wave!
+            this.bannerTextCarrier.setAttribute('transform', `translate(${(2 * midX).toFixed(1)}, 0) scale(-1, 1)`);
+            for (let i = textSegs; i >= 0; i--) {
+              const u = uStart + (i / textSegs) * (uEnd - uStart);
+              const px = 2 * midX - (x0 + u * L);
+              const py = sampleMid(u);
+              td += `${i === textSegs ? 'M' : ' L'} ${px.toFixed(1)} ${py.toFixed(1)}`;
+            }
+          }
+          this.bannerTextPath.setAttribute('d', td);
+        }
+      }
+
+      _tick(time, deltaMs) {
+        const dt = Math.min(0.045, (deltaMs || 16.67) / 1000);
+        if (this.paused) return;
+
+        this.elapsed += dt;
+        this._updateClothWave(this.elapsed);
+        this._applyFlightFrame(dt);
+      }
+
+      _applyFlightFrame(dt) {
+        const s = this.effectiveScale || 0.8;
+        const span = this.stageW + this.renderW + 140;
+        const pxPerSec = 145 * this.speedMult * Math.max(0.65, Math.sqrt(this.userScale));
+        this.progress += (pxPerSec * dt) / Math.max(400, span);
+        if (this.progress > 1) this.progress -= 1;
+
+        // Horizontal position based on direction (RTL = right-to-left, LTR = left-to-right)
+        const x = this.direction === -1
+          ? (this.stageW + 70) - this.progress * span
+          : (-this.renderW - 70) + this.progress * span;
+
+        // Smooth vertical flight trajectory across the open viewport
+        const baseY = Math.max(16, (this.stageH - this.renderH) * this.altitude);
+        const safeRoom = Math.max(12, Math.min(baseY - 12, this.stageH - this.renderH - baseY - 12));
+        let offsetY = 0;
+        let pitchDeg = 0;
+
+        if (this.flightPath === 'wave') {
+          const amp = Math.min(40, safeRoom * 0.72);
+          offsetY = Math.sin(this.elapsed * 1.25) * amp + Math.sin(this.elapsed * 0.55) * (amp * 0.25);
+          const dyDt = Math.cos(this.elapsed * 1.25) * amp * 1.25;
+          pitchDeg = Math.atan2(dyDt, pxPerSec) * (180 / Math.PI) * 0.26 * this.direction;
+        } else if (this.flightPath === 'swoop') {
+          const amp = Math.min(105, safeRoom * 0.9);
+          offsetY = Math.sin(this.progress * Math.PI * 2) * amp;
+          const dyDt = Math.cos(this.progress * Math.PI * 2) * amp * Math.PI * 2 * (pxPerSec / Math.max(400, span));
+          pitchDeg = Math.atan2(dyDt, pxPerSec) * (180 / Math.PI) * 0.35 * this.direction;
+        } else {
+          const microAmp = Math.min(3, safeRoom * 0.3);
+          offsetY = Math.sin(this.elapsed * 2.2) * microAmp;
+          pitchDeg = Math.cos(this.elapsed * 2.2) * 0.4;
+        }
+
+        const y = Math.max(8, Math.min(this.stageH - this.renderH - 8, baseY + offsetY));
+        this.liveX = x;
+        this.liveY = y;
+
+        // Plane SVG is natively drawn facing LEFT (RTL = scaleX(1), LTR = scaleX(-1))
+        const flipScaleX = this.direction === -1 ? 1 : -1;
+        this.rigEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
+        this.flipEl.style.transform = `scaleX(${flipScaleX}) rotate(${(pitchDeg * flipScaleX).toFixed(2)}deg)`;
+      }
+    }
+
+    if (!customElements.get('banner-plane')) {
+      customElements.define('banner-plane', BannerPlaneElement);
+    }
+  })();
+  </script>
+  <!-- END_BANNER_PLANE_COMPONENT -->
+
+  <!-- Demo Controls Wiring -->
+  <script>
+    (() => {
+      const plane = document.getElementById('demoPlane');
+      const textInput = document.getElementById('banner-text-input');
+      const btnPlay = document.getElementById('btn-play');
+      const btnDir = document.getElementById('btn-dir');
+      const speedSlider = document.getElementById('speed-slider');
+      const speedVal = document.getElementById('speed-val');
+      const scaleSlider = document.getElementById('scale-slider');
+      const scaleVal = document.getElementById('scale-val');
+      const copyBtn = document.getElementById('btn-copy');
+
+      let paused = false;
+      let planeStyle = 'cub';
+      let dir = 'rtl';
+      let path = 'wave';
+
+      textInput.addEventListener('input', () => {
+        plane.setText(textInput.value || ' ');
+      });
+
+      btnPlay.addEventListener('click', () => {
+        paused = !paused;
+        if (paused) {
+          plane.pause();
+          btnPlay.textContent = '▶ Resume';
+        } else {
+          plane.play();
+          btnPlay.textContent = '⏸ Pause';
+        }
+      });
+
+      btnDir.addEventListener('click', () => {
+        dir = dir === 'rtl' ? 'ltr' : 'rtl';
+        plane.setDirection(dir);
+        btnDir.textContent = dir === 'rtl' ? '⇄ R → L' : '⇄ L → R';
+      });
+
+      document.querySelectorAll('#plane-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#plane-seg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          planeStyle = btn.dataset.plane;
+          plane.setPlane(planeStyle);
+        });
+      });
+
+      document.querySelectorAll('#path-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#path-seg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          path = btn.dataset.path;
+          plane.setPath(path);
+        });
+      });
+
+      document.querySelectorAll('#bg-swatches .swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#bg-swatches .swatch').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.body.style.background = btn.dataset.bg;
+          document.body.classList.toggle('light-bg', btn.dataset.light === 'true');
+        });
+      });
+
+      speedSlider.addEventListener('input', () => {
+        const sp = (Number(speedSlider.value) / 100).toFixed(1);
+        speedVal.textContent = `${sp}×`;
+        plane.setSpeed(Number(sp));
+      });
+
+      scaleSlider.addEventListener('input', () => {
+        const sc = (Number(scaleSlider.value) / 100).toFixed(2);
+        scaleVal.textContent = `${sc}×`;
+        plane.setScale(Number(sc));
+      });
+
+      copyBtn.addEventListener('click', async () => {
+        const sc = (Number(scaleSlider.value) / 100).toFixed(2);
+        const sp = (Number(speedSlider.value) / 100).toFixed(1);
+        const safeText = textInput.value.replace(/"/g, '&quot;');
+        const snippet = `<banner-plane text="${safeText}" href="https://srikanth.nandiraju.com" plane="${planeStyle}" direction="${dir}" path="${path}" scale="${sc}" speed="${sp}"></banner-plane>`;
+        try {
+          await navigator.clipboard.writeText(snippet);
+          copyBtn.textContent = 'Copied ✓';
+          setTimeout(() => (copyBtn.textContent = 'Copy Tag'), 1800);
+        } catch {
+          copyBtn.textContent = 'Select & Copy';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
