@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stick Man: a fully rigged SVG character</title>
+<meta name="description" content="A hand-drawn SVG stick figure with a full numeric rig. He walks, somersaults, dances, waves, laughs and cries, and every joint can be animated with GSAP.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #ffffff; --panel: #f6f6f6; --line: #cccccc; --text: #3c3c3c; --soft: #6b6b6b; --face: #a3a3a3; --lift: #ffffff; --accent: #c8432f;
+    --font: 'Gabarito', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  }
+  :root[data-dark] { --panel: #24342e; --line: #5c7169; --text: #f0f1ea; --soft: #b6c4bc; --face: #a9b9b0; --lift: #30443c; --accent: #ffb09f; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: minmax(0, 1fr) 372px; height: 100dvh; overflow: hidden; background: var(--paper); color: var(--text); font: 400 16px/1.4 var(--font); }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* stage */
+  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--paper); }
+  .stage svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; --sm-font: var(--font); }
+  .stage [data-part] { cursor: grab; touch-action: none; }
+  .stage.is-held, .stage.is-held [data-part] { cursor: grabbing; }
+  .ground { fill: none; stroke: var(--line); stroke-width: 5; stroke-linecap: round; opacity: .6; }
+  .title { position: absolute; left: 28px; top: 22px; pointer-events: none; }
+  h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .now { margin: 4px 0 0; color: var(--soft); }
+  .who { position: absolute; right: 28px; top: 22px; display: flex; gap: 8px; }
+  .who button { display: flex; flex-direction: column; align-items: center; width: 84px; padding: 7px 4px 5px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); font-size: 14px; }
+  .who svg { width: 60px; height: 42px; --pf: var(--face); pointer-events: none; }
+  .who button[aria-pressed=true] { border-color: var(--text); font-weight: 600; }
+  .who button[aria-pressed=true] svg { --pf: var(--text); }
+  .find { position: sticky; top: -6px; z-index: 1; margin: 0 -18px; padding: 14px 18px 8px; background: var(--panel); }
+  .find input { width: 100%; height: 42px; padding: 0 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--lift); font-size: 16px; }
+  .find input::placeholder { color: var(--soft); opacity: 1; }
+  .faces button[hidden], .faces[hidden], h2[hidden] { display: none; }
+  .stagebar { position: absolute; left: 28px; right: 28px; bottom: 18px; display: flex; gap: 20px; align-items: center; justify-content: space-between; color: var(--soft); font-size: 15px; pointer-events: none; }
+  .stagebar > * { pointer-events: auto; }
+  .stagebar p { margin: 0; pointer-events: none; }
+  .stagebar p { margin-right: auto; }
+  .voice { display: flex; gap: 8px; flex: none; }
+  .voice [hidden] { display: none; }
+  .talk { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 2px solid var(--text); border-radius: 12px; background: var(--text); color: var(--paper); font-weight: 600; white-space: nowrap; }
+  .talk svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .mic { width: 44px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .mic i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .08s linear; }
+  .mic[hidden] { display: none; }
+  .talk[aria-pressed=true], #mute { background: var(--paper); color: var(--text); }
+  #mute[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  .caption { margin: 10px 0 0; max-width: 300px; font-size: 16px; line-height: 1.35; }
+  .pickmic { display: block; margin-top: 10px; font-size: 14px; color: var(--soft); pointer-events: auto; }
+  .pickmic[hidden] { display: none; }
+  .pickmic select { display: block; width: 260px; max-width: 46vw; height: 36px; margin-top: 4px; padding: 0 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--text); font: inherit; }
+  .notice { color: var(--accent); }
+  .say { display: flex; flex: none; }
+  .say input { width: 210px; height: 42px; padding: 0 14px; border: 2px solid var(--line); border-right: 0; border-radius: 12px 0 0 12px; background: var(--paper); color: var(--text); }
+  .say input::placeholder { color: var(--soft); opacity: 1; }
+  .say button { height: 42px; padding: 0 16px; border: 2px solid var(--line); border-radius: 0 12px 12px 0; background: var(--lift); color: var(--text); font-weight: 600; }
+
+  /* panel */
+  .panel { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 2px solid var(--line); }
+  .tabs { display: flex; padding: 14px 18px 0; gap: 4px; border-bottom: 2px solid var(--line); }
+  .tabs button { flex: 1; padding: 9px 4px 11px; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: none; color: var(--soft); font-weight: 600; }
+  .tabs button[aria-selected=true] { color: var(--text); border-color: var(--text); }
+  .pane { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 18px 28px; scrollbar-width: thin; }
+  .say #ask { margin-left: 8px; border-radius: 12px; } .say #ask[hidden] { display: none; }
+  .pane[hidden] { display: none; }
+  h2 { margin: 18px 0 8px; font-size: 17px; font-weight: 600; }
+  .faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .faces button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 88px; padding: 8px 2px 6px; border: 2px solid transparent; border-radius: 14px; background: none; font-size: 13px; line-height: 1.15; }
+  .faces svg { width: 62px; height: 50px; display: block; --pf: var(--face); pointer-events: none; }
+  .faces button:hover { background: var(--lift); }
+  .faces button[aria-pressed=true] { background: var(--lift); border-color: var(--text); font-weight: 600; }
+  .faces button[aria-pressed=true] svg { --pf: var(--text); }
+  .moves { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 40px; padding: 7px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--lift); font-weight: 500; }
+  .chip:hover { border-color: var(--soft); }
+  .chip[aria-pressed=true] { border-color: var(--text); background: var(--text); color: var(--panel); }
+  .wide { width: 100%; margin-top: 16px; }
+  .note { margin: 14px 0 0; color: var(--soft); font-size: 15px; }
+  details { border-bottom: 2px solid var(--line); }
+  summary { padding: 12px 2px; font-weight: 600; cursor: pointer; }
+  .row { display: grid; grid-template-columns: 128px 1fr 46px; gap: 10px; align-items: center; min-height: 34px; font-size: 14px; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+  details .row:last-child { margin-bottom: 12px; }
+  input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-color: var(--text); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 6px; }
+  .colour { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .colour input { width: 56px; height: 34px; padding: 2px; border: 2px solid var(--line); border-radius: 10px; background: var(--lift); cursor: pointer; }
+
+  @media (max-width: 860px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54dvh minmax(0, 1fr); }
+    .panel { border-left: 0; border-top: 2px solid var(--line); }
+    .tabs { padding-top: 4px; }
+    .who { right: 12px; top: 10px; gap: 6px; } .who button { width: 58px; font-size: 13px; } .who svg { width: 44px; height: 30px; }
+    .title { left: 18px; top: 14px; } h1 { font-size: 24px; }
+    .stagebar { left: 14px; right: 14px; bottom: 10px; justify-content: center; } .stagebar p { display: none; } .stagebar { gap: 8px; } .talk { padding: 0 12px; } .caption { max-width: 46vw; font-size: 14px; }
+    .stagebar { flex-wrap: wrap; } .say { flex: 1 1 190px; min-width: 0; max-width: 360px; } .say button { padding: 0 11px; white-space: nowrap; } .say input { flex: 1; min-width: 0; font-size: 16px; }
+    .faces { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<main class="stage" id="stage">
+  <svg class="scene" id="scene" role="img" aria-label="Stick man on a stage">
+    <path class="ground" id="ground"/>
+  </svg>
+  <div class="title">
+    <h1 id="name">Stick Man</h1>
+    <p class="now" id="now" aria-live="polite">Smile</p>
+    <p class="caption" id="caption" hidden></p>
+    <p class="caption notice" id="notice" role="status" hidden></p>
+    <label class="pickmic" id="pickmic" hidden>Microphone <select id="micList"></select></label>
+  </div>
+  <div class="who" id="who" role="group" aria-label="Character"></div>
+  <div class="stagebar">
+    <p>Click the floor to walk, double-click to run.</p>
+    <div class="voice">
+      <button type="button" class="talk" id="talk" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+        <span id="talkLabel">Talk</span>
+        <span class="mic" id="mic" hidden><i></i></span>
+      </button>
+      <button type="button" class="talk" id="mute" aria-pressed="false" hidden>Mute</button>
+    </div>
+    <form class="say" id="say">
+      <input id="words" maxlength="90" placeholder="Type something to say" aria-label="Words to say out loud" autocomplete="off">
+      <button>Say it</button>
+      <button type="button" id="ask" title="Send this to the voice chat" hidden>Ask</button>
+    </form>
+  </div>
+</main>
+
+<aside class="panel" aria-label="Controls">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-feel" aria-controls="p-feel" aria-selected="true">Feelings</button>
+    <button role="tab" id="t-move" aria-controls="p-move" aria-selected="false" tabindex="-1">Moves</button>
+    <button role="tab" id="t-rig" aria-controls="p-rig" aria-selected="false" tabindex="-1">Rig</button>
+    <button role="tab" id="t-look" aria-controls="p-look" aria-selected="false" tabindex="-1">Look</button>
+  </div>
+  <section class="pane" id="p-feel" role="tabpanel" aria-labelledby="t-feel"></section>
+  <section class="pane" id="p-move" role="tabpanel" aria-labelledby="t-move" hidden></section>
+  <section class="pane" id="p-rig" role="tabpanel" aria-labelledby="t-rig" hidden></section>
+  <section class="pane" id="p-look" role="tabpanel" aria-labelledby="t-look" hidden></section>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="stickman.js?v=5"></script>
+<script src="stickman-tools.js?v=5"></script>
+<script src="stickman-voice.js?v=5"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), scene = $('scene');
+  var H = 1020, W = 1600;                       // stage units; the figure is 700 tall
+  var E = StickMan.EMOTIONS, M = StickMan.MOVES;
+
+  /* ---------------------------------------------------------------- stage */
+  var man = window.man = new StickMan(scene, {
+    x: 0, groundY: H - 130, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches
+  });
+  function fit(first) {
+    var b = stage.getBoundingClientRect(), old = W;
+    W = Math.max(520, H * b.width / Math.max(1, b.height));
+    scene.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    man.bounds = [Math.min(230, W * 0.36), W - Math.min(230, W * 0.36)];
+    if (first) man.state.x = W / 2;
+    else if (Math.abs(W - old) > 1 && !man.move) man.state.x = man._clampX(man.state.x * W / old);
+    var y = man.groundY + 8, d = 'M-20 ' + y, i;
+    for (i = 0; i * 160 < W + 160; i++) d += 'q40 ' + (i % 2 ? -5 : 4) + ' 80 0t80 ' + (i % 3 - 1);
+    $('ground').setAttribute('d', d);
+  }
+  fit(true);
+  new ResizeObserver(function () { fit(false); }).observe(stage);
+  man.emote('smile');
+
+  function at(e) {
+    var p = new DOMPoint(e.clientX, e.clientY).matrixTransform(scene.getScreenCTM().inverse());
+    return { x: p.x, y: p.y };
+  }
+
+  /* ------------------------------------------------------------ mouse/touch */
+  var press = null, pokes = { head: ['surprised', 'laugh', 'annoyed', 'silly'], n: 0 };
+  function poke(part) {
+    if (part === 'head') { feel(pokes.head[pokes.n++ % pokes.head.length]); }
+    else if (part === 'body') feel('tearsOfJoy');
+    else if (part.indexOf('arm') === 0) man.play('wave');
+    else man.play('jump');
+  }
+  scene.addEventListener('pointerdown', function (e) {
+    if (e.button) return;
+    var t = e.target.closest('[data-part]'), p = at(e);
+    takeOver();
+    press = { part: t && t.getAttribute('data-part'), x: p.x, y: p.y, held: false, id: e.pointerId };
+    if (t) { scene.setPointerCapture(e.pointerId); e.preventDefault(); }
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  });
+  scene.addEventListener('pointermove', function (e) {
+    var p = at(e);
+    if (e.pointerType === 'mouse' || press) man.lookAt(p.x, p.y);
+    if (!press || !press.part) return;
+    if (!press.held && Math.hypot(p.x - press.x, p.y - press.y) > 12) { press.held = true; stage.classList.add('is-held'); man.grab(press.x, press.y); }
+    if (press.held) man.dragTo(p.x, p.y);
+  });
+  function lift(e) {
+    if (!press) return;
+    var q = press; press = null;
+    if (q.held) { stage.classList.remove('is-held'); man.release(); }
+    else if (e.type === 'pointerup') {
+      if (q.part) poke(q.part);
+      else man.walkTo(at(e).x, { run: e.timeStamp - lift.last < 380 });
+      if (!q.part) lift.last = e.timeStamp;
+    }
+  }
+  lift.last = -1e4;
+  scene.addEventListener('pointerup', lift);
+  scene.addEventListener('pointercancel', lift);
+  stage.addEventListener('pointerleave', function () { if (!press) man.lookAt(); });
+
+  /* --------------------------------------------------------------- keyboard */
+  var held = null;
+  addEventListener('keydown', function (e) {
+    if (e.target.closest('input, summary, [role=tab]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault(); if (held) return;
+      takeOver(); held = e.key; man.walkTo(e.key === 'ArrowLeft' ? man.bounds[0] : man.bounds[1], { run: e.shiftKey });
+    } else if (e.repeat) return;
+    else if (e.key === 'ArrowUp') { e.preventDefault(); takeOver(); man.play('jump'); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); takeOver(); man.play('sit'); }
+  });
+  addEventListener('keyup', function (e) { if (e.key === held) { held = null; if (man.move === 'walkTo') man.stop(); } });
+  addEventListener('blur', function () { if (held) { held = null; man.stop(); } });
+
+  $('say').addEventListener('submit', function (e) {
+    e.preventDefault();
+    man.say($('words').value.trim() || 'Hello there!'); $('words').select();
+  });
+
+  /* ------------------------------------------------------------------- tabs */
+  var tabs = [].slice.call(document.querySelectorAll('[role=tab]'));
+  function openTab(t, focus) {
+    tabs.forEach(function (b) {
+      var on = b === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $(b.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) t.focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { openTab(t); });
+    t.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); openTab(tabs[(i + d + tabs.length) % tabs.length], true); }
+    });
+  });
+  function add(parent, tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent.appendChild(e); return e; }
+  function groups(map, parent, cls, make) {
+    var box = {}, order = [];
+    Object.keys(map).forEach(function (k) { if (order.indexOf(map[k].group) < 0 && !map[k].hidden) order.push(map[k].group); });
+    Object.keys(map).sort(function (a, b) { return order.indexOf(map[a].group) - order.indexOf(map[b].group); }).forEach(function (k) {
+      var d = map[k]; if (d.hidden) return;
+      if (!box[d.group]) { add(parent, 'h2', '', d.group); box[d.group] = add(parent, 'div', cls); }
+      make(k, d, box[d.group]);
+    });
+  }
+
+  /* --------------------------------------------------------------- feelings */
+  var faceBtn = {}, moveBtn = {};
+  var line = { ink: 'var(--pf)', mouth: 'var(--pf)', paper: 'transparent', skin: 'var(--panel)', hair: 'var(--panel)', bow: 'var(--panel)', shirt: 'transparent', eye: 'var(--panel)', width: 15 };
+  function feel(name) { man.emote(name); }
+  var find = add(add($('p-feel'), 'div', 'find'), 'input'), none = add($('p-feel'), 'p', 'note', 'No feeling by that name. Try a simpler word.');
+  find.type = 'search'; find.placeholder = 'Find a feeling'; find.setAttribute('aria-label', 'Find a feeling'); none.hidden = true;
+  find.addEventListener('input', function () {
+    var q = find.value.trim().toLowerCase(), any = false;
+    Object.keys(faceBtn).forEach(function (k) {
+      var hit = !q || (' ' + k + ' ' + E[k].label + ' ' + E[k].group + ' ' + (E[k].also || '')).toLowerCase().indexOf(' ' + q) >= 0;
+      faceBtn[k].hidden = !hit; any = any || hit;
+    });
+    document.querySelectorAll('#p-feel .faces').forEach(function (b) { b.hidden = b.previousElementSibling.hidden = !b.querySelector('button:not([hidden])'); });
+    none.hidden = any;
+  });
+  groups(E, $('p-feel'), 'faces', function (k, d, box) {
+    var b = faceBtn[k] = add(box, 'button');
+    b.type = 'button'; b.appendChild(StickMan.portrait(k, line)); add(b, 'span', '', d.label);
+    b.addEventListener('click', function () { takeOver(); feel(k); });
+  });
+
+  /* -------------------------------------------------------------- character */
+  var whoBtn = {};
+  var whoLine = Object.assign({}, line, { skin: 'var(--paper)', hair: 'var(--paper)', bow: 'var(--paper)', eye: 'var(--paper)' });
+  Object.keys(StickMan.CHARACTERS).forEach(function (c) {
+    var b = whoBtn[c] = add($('who'), 'button'); b.type = 'button';
+    b.appendChild(StickMan.portrait('smile', whoLine, c)); add(b, 'span', '', StickMan.CHARACTERS[c].label);
+    b.setAttribute('aria-pressed', c === man.character);
+    b.addEventListener('click', function () { if (c !== man.character) { man.setCharacter(c); man.fx('spark', { n: 6 }); } });
+  });
+  man.on('character', function (c) {
+    $('name').textContent = c === 'girl' ? 'Stick Girl' : 'Stick Man';
+    Object.keys(whoBtn).forEach(function (k) { whoBtn[k].setAttribute('aria-pressed', k === c); });
+    Object.keys(faceBtn).forEach(function (k) { faceBtn[k].replaceChild(StickMan.portrait(k, line, c), faceBtn[k].firstChild); });
+  });
+
+  /* ------------------------------------------------------------------ moves */
+  var reelBtn = add($('p-move'), 'button', 'chip wide', 'Play the showreel'); reelBtn.type = 'button';
+  groups(M, $('p-move'), 'moves', function (k, d, box) {
+    var b = moveBtn[k] = add(box, 'button', 'chip', d.label);
+    b.type = 'button';
+    b.addEventListener('click', function () { takeOver(); man.play(k); });
+  });
+  add($('p-move'), 'h2', '', 'Speed');
+  function setSpeed(v) { man.speed = v; gsap.globalTimeline.timeScale(v); }
+  var speedSlider = slider($('p-move'), 'Playback', 0.2, 1.6, 0.05, 1, setSpeed);
+
+  var reel = 0, REEL = [['wave', 'smile'], ['surprised'], ['somersault', 'smile'], ['laugh'], ['groove', 'happy'], ['cry'], ['cartwheel', 'happy'], ['love'], ['moonwalk', 'smug'], ['furious'], ['frontflip', 'determined'], ['dizzy'], ['guitar', 'excited'], ['shy'], ['headspin', 'cheeky'], ['celebrate', 'excited'], ['bow', 'smile']];
+  function wait(s) { return new Promise(function (r) { gsap.delayedCall(s, r); }); }
+  async function playReel() {
+    var id = ++playReel.id; reel = id; reelBtn.textContent = 'Stop the showreel'; reelBtn.setAttribute('aria-pressed', true);
+    for (var i = 0; reel === id; i = (i + 1) % REEL.length) {
+      var r = REEL[i];
+      if (r[1]) { man.emote(r[1], { faceOnly: true }); await man.play(r[0]); } else { man.emote(r[0]); await wait(2.6); }
+    }
+  }
+  playReel.id = 0;
+  function takeOver() { tools.clear(); stopReel(); }   // a hand on the controls beats anything the voice queued
+  function stopReel() { if (!reel) return; reel = 0; reelBtn.textContent = 'Play the showreel'; reelBtn.setAttribute('aria-pressed', false); }
+  reelBtn.addEventListener('click', function () { if (reel) { stopReel(); man.emote('smile'); man.stop(); } else { tools.clear(); playReel(); } });
+
+  function status() {
+    var m = man.move, f = E[man.emotion].label;
+    Object.keys(faceBtn).forEach(function (k) { faceBtn[k].setAttribute('aria-pressed', k === man.emotion); });
+    Object.keys(moveBtn).forEach(function (k) { moveBtn[k].setAttribute('aria-pressed', k === m); });
+    $('now').textContent = m === 'posed' ? 'Holding a pose' : m === 'held' ? 'Put me down!' : m === 'walkTo' ? f + ', on the move' : m ? f + ', ' + M[m].label.toLowerCase() : f;
+  }
+  man.on('move', status).on('emotion', status); status();
+
+  /* -------------------------------------------------------------------- rig */
+  function slider(parent, label, min, max, step, value, fn) {
+    var row = add(parent, 'label', 'row'); add(row, 'span', '', label);
+    var i = add(row, 'input'), o = add(row, 'output');
+    i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = value; o.textContent = value;
+    i.addEventListener('input', function () { o.textContent = +(+i.value).toFixed(2); fn(+i.value); });
+    return { set: function (v) { i.value = v; o.textContent = step >= 1 ? Math.round(v) : (+v).toFixed(2); }, el: i };
+  }
+  var rig = $('p-rig'), live = {}, NAMES = { root: 'Whole figure', body: 'Body', head: 'Head', armL: 'Left arm', armR: 'Right arm', legL: 'Left leg', legR: 'Right leg', eyes: 'Eyes', brows: 'Brows', mouth: 'Mouth', extras: 'Tears, blush and extras' }, boxes = {};
+  add(rig, 'p', 'note', 'Move any slider to freeze the pose and adjust it yourself. The same names work in GSAP.');
+  var pair = add(rig, 'div', 'pair'), copy = add(pair, 'button', 'chip', 'Copy pose'), reset = add(pair, 'button', 'chip', 'Original pose');
+  copy.type = reset.type = 'button';
+  copy.addEventListener('click', function () {
+    navigator.clipboard.writeText(JSON.stringify(man.getPose(), null, 2)).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Copy was blocked'; })
+      .then(function () { setTimeout(function () { copy.textContent = 'Copy pose'; }, 1400); });
+  });
+  reset.addEventListener('click', function () { takeOver(); man.hold(); man.emote('smile'); });
+  Object.keys(StickMan.PARAMS).forEach(function (k) {
+    var p = StickMan.PARAMS[k], g = p[3];
+    if (!NAMES[g] || k === 'x') return;
+    if (!boxes[g]) { boxes[g] = add(rig, 'details'); add(boxes[g], 'summary', '', NAMES[g]); boxes[g].open = g === 'mouth' || g === 'armR'; }
+    var range = p[2] - p[1];
+    live[k] = slider(boxes[g], p[4], p[1], p[2], range > 12 ? 1 : 0.01, man.state[k], function (v) { takeOver(); man.hold(); man.state[k] = v; });
+    live[k].el.title = k;
+  });
+  var tickN = 0;
+  gsap.ticker.add(function () {
+    if (rig.hidden || ++tickN % 6) return;
+    for (var k in live) if (live[k].el !== document.activeElement || man.move !== 'posed') live[k].set(man.state[k]);
+  });
+
+  /* ------------------------------------------------------------------- look */
+  var LOOKS = {
+    'Original': StickMan.LOOK,
+    'Ink': { ink: '#2f2f2f', mouth: '#2f2f2f', text: '#2f2f2f' },
+    'Chalkboard': { ink: '#e9ece4', mouth: '#e9ece4', paper: '#1d2b26', skin: '#1d2b26', hair: '#1d2b26', shirt: '#1d2b26', shorts: '#1d2b26', shoes: '#1d2b26', bow: '#1d2b26', eye: '#1d2b26', text: '#e9ece4' },
+    'Coloured in': { ink: '#3a3230', mouth: '#5a2a2a', skin: '#ffe1c6', hair: '#9a6238', shirt: '#f6c445', shorts: '#4c86b5', shoes: '#d9573f', bow: '#d9573f', text: '#3a3230' }
+  };
+  var look = $('p-look'), chips = add(look, 'div', 'moves'), pick = {}, chipBtn = {};
+  chips.style.marginTop = '16px';
+  function setLook(l, name) {
+    man.setLook(l);
+    var full = man.look, c = parseInt(full.paper.slice(1), 16), lum = (c >> 16) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11;
+    document.documentElement.style.setProperty('--paper', full.paper);
+    document.documentElement.toggleAttribute('data-dark', lum < 110);
+    for (var k in pick) pick[k].value = full[k];
+    for (var q in chipBtn) chipBtn[q].setAttribute('aria-pressed', q === name);
+    width.set(full.width);
+  }
+  Object.keys(LOOKS).forEach(function (name) {
+    var b = chipBtn[name] = add(chips, 'button', 'chip', name); b.type = 'button';
+    b.addEventListener('click', function () { setLook(Object.assign({}, StickMan.LOOK, LOOKS[name]), name); });
+  });
+  add(look, 'h2', '', 'Colours');
+  [['ink', 'Line'], ['paper', 'Paper'], ['skin', 'Skin'], ['hair', 'Hair'], ['shirt', 'Shirt'], ['shorts', 'Shorts'], ['shoes', 'Shoes'], ['bow', 'Hair ties'], ['mouth', 'Inside of mouth'], ['tear', 'Tears'], ['warm', 'Hearts and blush']].forEach(function (c) {
+    var l = add(look, 'label', 'colour'); add(l, 'span', '', c[1]);
+    var i = pick[c[0]] = add(l, 'input'); i.type = 'color';
+    i.addEventListener('input', function () { var o = {}; o[c[0]] = i.value; setLook(o); });
+  });
+  add(look, 'h2', '', 'Line and size');
+  var width = slider(look, 'Line weight', 5, 20, 0.5, 13, function (v) { man.setLook({ width: v }); });
+  var sizeSlider = slider(look, 'Size', 0.35, 1.2, 0.01, 1, function (v) { man.state.scale = v; });
+  setLook({}, 'Original');
+
+  /* ------------------------------------------- voice and client-side tools */
+  // Same shape as MonkeyAPI / MonkeyTools, so any agent can drive the figure
+  var tools = window.StickManTools = StickManTools.create(man, {
+    looks: LOOKS, setLook: setLook, before: stopReel,
+    setSpeed: function (v) { setSpeed(v); speedSlider.set(v); }, setSize: function (v) { sizeSlider.set(v); },
+    endConversation: function () { return voice.endConversation(); }
+  });
+  window.StickManAPI = tools.api;
+  function show(id, text) { $(id).textContent = text; $(id).hidden = !text; }
+  var voice = window.stickVoice = StickManVoice.create({
+    man: man, tools: tools,
+    onStatus: function (state, message) {
+      var on = state === 'on';
+      $('talkLabel').textContent = on ? 'End chat' : state === 'connecting' ? 'Connecting' : 'Talk';
+      $('talk').setAttribute('aria-pressed', state !== 'off');
+      $('mute').hidden = $('mic').hidden = !on;
+      $('mute').textContent = voice && voice.muted ? 'Unmute' : 'Mute'; $('mute').setAttribute('aria-pressed', !!(voice && voice.muted));
+      $('ask').hidden = !on;
+      if (!on) $('pickmic').hidden = true;
+      show('caption', on ? 'Listening. Try "do a somersault, then look proud".' : '');
+      show('notice', message);
+    },
+    onCaption: function (who, text) { show('caption', who === 'user' ? 'You: ' + text : text); },
+    onMic: function (v) { $('mic').firstChild.style.transform = 'scaleX(' + v.toFixed(2) + ')'; },
+    onDevices: function (list, current) {
+      $('micList').textContent = '';
+      list.forEach(function (d, i) { var x = add($('micList'), 'option', '', d.label || 'Microphone ' + (i + 1)); x.value = d.deviceId; });
+      $('micList').value = current; if ($('micList').selectedIndex < 0) { var dflt = add($('micList'), 'option', '', 'System default'); dflt.value = ''; $('micList').value = ''; }
+      $('pickmic').hidden = list.length < 2;
+    },
+    onTool: function (name, args, result) { console.info('[tool]', name, args, result); }
+  });
+  $('talk').addEventListener('click', function () { if (voice.state === 'off') voice.start(); else voice.stop(); });
+  $('ask').addEventListener('click', function () { // typed request to Gemini; "Say it" only draws the bubble
+    var typed = $('words').value.trim();
+    if (typed && voice.sendText(typed)) $('words').value = '';
+  });
+  $('micList').addEventListener('change', function () { voice.setDevice(this.value); });
+  $('mute').addEventListener('click', function () {
+    var m = !voice.muted; voice.setMuted(m);
+    $('mute').textContent = m ? 'Unmute' : 'Mute'; $('mute').setAttribute('aria-pressed', m);
+  });
+})();
+</script>
+</body>
+</html>
