@@ -1,0 +1,2685 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+AI AGENT / DEVELOPER IMPLEMENTATION & PORTABILITY GUIDE: <realistic-train>
+================================================================================
+
+OVERVIEW
+  This file contains a self-contained, Shadow-DOM Web Component (<realistic-train>)
+  designed to run as an animated steam train footer (or hero banner) on any web page.
+  Because all styles, SVG artwork, physics, CSS wheel rotation, and volumetric Canvas
+  smoke live inside Shadow DOM, it will NOT conflict with host CSS (Tailwind, Bootstrap,
+  CSS Modules, etc.).
+
+HOW TO COPY INTO ANOTHER PROJECT (3 STEPS)
+  1. EXTRACT THE COMPONENT SCRIPT:
+     Copy everything between the HTML comment markers:
+       START_REALISTIC_TRAIN_COMPONENT
+       ...
+       END_REALISTIC_TRAIN_COMPONENT
+     Save it as e.g. `realistic-train.js` (strip the outer <script> tags) and import/load
+     it once in your target app (or keep it inline before </body>).
+
+  2. OPTIONAL DEPENDENCY (GSAP):
+     Include GSAP 3.x for synced high-precision ticker timing:
+       <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+     Note: GSAP is OPTIONAL. If `window.gsap` is not present, the component automatically
+     falls back to native `requestAnimationFrame` with identical physics.
+
+  3. DROP INTO YOUR PAGE FOOTER:
+     <footer>
+       <realistic-train
+         scale="0.55"
+         transparent="true"
+         direction="ltr"
+         mode="shuttle"
+         theme="sunset"
+         throttle="0.72"
+         auto-loop="true">
+       </realistic-train>
+     </footer>
+
+     Note for React / Next.js / Vue / Astro:
+     - Load `realistic-train.js` client-side only (e.g. inside `useEffect` or `<script defer>`
+       in SSR frameworks like Next.js so `customElements.define` runs in the browser).
+     - The component safely guards against double-registration with
+       `if (!customElements.get('realistic-train'))`.
+
+SUPPORTED HTML ATTRIBUTES
+  - scale       : Holistic scale multiplier (0.25 to 2.0, default "0.55"). Proportionally
+                  scales the train, steel rail & sleepers trackbed, gravel ballast, mountains,
+                  signal post, celestial backdrop, stage height, and smoke plumes together.
+  - size        : Base preset ("compact" | "footer" [default] | "hero"), multiplied by `scale`
+  - transparent : "true" (blends smoke/train into host page bg) | "false" (draws sky bg)
+  - direction   : "ltr" (left-to-right, default) | "rtl" (right-to-left)
+  - mode        : "shuttle" (stops near edges, pauses, reverses) | "passthrough" (loops offscreen)
+  - theme       : "night" | "sunset" (default) | "day" (controls window glow, headlight & smoke tint)
+  - throttle    : "0.15" to "1.0" (target cruise speed multiplier, default "0.72")
+  - auto-loop   : "true" (default) | "false"
+  - brand-name  : Text displayed on the Royal Navy & Gold signature bogey (default "SRIKANTH")
+  - brand-url   : Destination URL opened in a new tab when clicking the signature bogey
+                  (default "https://srikanth.nandiraju.com")
+
+PUBLIC JAVASCRIPT API (on the <realistic-train> DOM element)
+  - el.start()                      // Smoothly accelerates from rest (with startup steam)
+  - el.stop()                       // Smooth service brake to a complete halt
+  - el.emergencyBrake()             // Hard deceleration with glowing wheel-rail brake sparks
+  - el.reverse()                    // Brakes to halt, whistles, flips orientation, departs opposite way
+  - el.blowWhistle()                // Emits vertical steam jet from dome + optional audio whistle
+  - el.setScale(0.25..2.0)          // Proportionally scales train, track, background & smoke live
+  - el.setThrottle(0.15..1.0)       // Adjusts target cruise speed live
+  - el.setMode('shuttle'|'passthrough')
+  - el.setTheme('night'|'sunset'|'day')
+  - el.setSize('compact'|'footer'|'hero')
+  - el.setTransparent(true|false)
+  - el.setAudioEnabled(true|false)  // Optional Web Audio synthesized chug, brake hiss & whistle
+
+CUSTOM EVENTS
+  - 'train:telemetry' -> event.detail = { state, speedKmh, driveRpm, direction }
+
+ARCHITECTURE NOTES FOR CUSTOMIZATION
+  - Everything outside the START/END component markers is only the interactive demo HUD.
+  - Wheel rotation is driven via CSS custom properties (`--wheel-big-deg`, `--wheel-small-deg`,
+    `--wheel-car-deg`) synced to rolling distance `theta = distance / radius`.
+  - Locomotive connecting rod & piston crosshead compute live crank-pin trigonometry each frame.
+  - Smoke, cylinder steam, whistle jet, and brake sparks render on an overlaid high-DPI <canvas>.
+================================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Srikanandiraju — Realistic Steam Train Component</title>
+  <meta name="description" content="Ultra-realistic animated steam train Web Component with CSS-driven rotating wheels, true connecting-rod kinematics, heavy train physics, and volumetric smoke." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --page-bg: #070b14;
+      --panel-bg: rgba(15, 22, 36, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-warm: #f97316;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .page-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 28px;
+      background: linear-gradient(180deg, rgba(7, 11, 20, 0.88) 0%, rgba(7, 11, 20, 0) 100%);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: rgba(15, 22, 36, 0.55);
+      backdrop-filter: blur(12px);
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    .back-link:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(30, 41, 59, 0.72);
+    }
+
+    .title-group h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .title-group p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Live Telemetry Pills */
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .metric-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .metric-val {
+      color: #fff;
+      font-weight: 600;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    .state-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px currentColor;
+      transition: background 0.25s;
+    }
+
+    .state-dot[data-state="idle"] { background: #94a3b8; color: #94a3b8; }
+    .state-dot[data-state="starting"] { background: #f59e0b; color: #f59e0b; }
+    .state-dot[data-state="accelerating"] { background: #38bdf8; color: #38bdf8; }
+    .state-dot[data-state="cruising"] { background: #22c55e; color: #22c55e; }
+    .state-dot[data-state="braking"] { background: #ef4444; color: #ef4444; }
+    .state-dot[data-state="reversing"] { background: #a855f7; color: #a855f7; }
+
+    /* Main Demo Content Area (controls + preview above the footer) */
+    .content-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 20px 24px 36px;
+      position: relative;
+      z-index: 20;
+    }
+
+    .footer-preview-hint {
+      text-align: center;
+      max-width: 640px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+
+    .footer-preview-hint strong {
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    /* Docked Page Footer hosting <realistic-train> */
+    .train-footer-host {
+      position: relative;
+      width: 100%;
+      margin-top: auto;
+      z-index: 15;
+    }
+
+    realistic-train {
+      display: block;
+      width: 100%;
+    }
+
+    /* Control Dock */
+    .control-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      max-width: 1120px;
+      width: 100%;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .dock-group:last-child {
+      border-right: none;
+      padding-right: 0;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.15s ease, background 0.2s, border-color 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.28);
+      color: #fff;
+    }
+
+    .btn-warm {
+      background: rgba(249, 115, 22, 0.18);
+      border-color: rgba(249, 115, 22, 0.48);
+      color: #fdba74;
+    }
+
+    .btn-warm:hover {
+      background: rgba(249, 115, 22, 0.3);
+      color: #fff;
+    }
+
+    .btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #7dd3fc;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 96px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .slider-val {
+      font-family: 'JetBrains Mono', monospace;
+      color: #fff;
+      font-size: 12px;
+      min-width: 34px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .segmented button.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    /* Embed / Reusable Component Info Drawer */
+    .embed-details {
+      max-width: 1120px;
+      width: 100%;
+    }
+
+    .embed-details summary {
+      list-style: none;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      transition: color 0.2s, background 0.2s;
+      user-select: none;
+    }
+
+    .embed-details summary:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .embed-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .embed-card {
+      margin-top: 10px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: rgba(15, 22, 36, 0.85);
+      border: 1px solid var(--panel-border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .embed-card pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      overflow-x: auto;
+    }
+
+    .embed-card code .tag { color: #38bdf8; }
+    .embed-card code .attr { color: #fbbf24; }
+    .embed-card code .val { color: #86efac; }
+
+    @media (max-width: 768px) {
+      .topbar { padding: 14px 16px; }
+      .dock-group { border-right: none; padding-right: 0; }
+      .embed-card { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Top Header & Live Physics Telemetry -->
+    <header class="topbar">
+      <div class="brand">
+        <a class="back-link" href="index.html">← Demos</a>
+        <div class="title-group">
+          <h1>&lt;realistic-train&gt; Component</h1>
+          <p>CSS-rotated spoked wheels · True crank-rod kinematics · Inertia physics · Volumetric steam</p>
+        </div>
+      </div>
+
+      <div class="telemetry-bar" aria-live="polite">
+        <div class="metric-pill">
+          <span class="state-dot" id="tel-dot" data-state="idle"></span>
+          <span class="metric-label">State</span>
+          <span class="metric-val" id="tel-state" style="min-width:86px;">STARTING</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-label">Speed</span>
+          <span class="metric-val" id="tel-speed">0 km/h</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-label">Drive RPM</span>
+          <span class="metric-val" id="tel-rpm">0</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-label">Dir</span>
+          <span class="metric-val" id="tel-dir" style="min-width:44px;">L → R</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Page Content & Interactive Controls -->
+    <main class="content-area">
+      <p class="footer-preview-hint">
+        <strong>Footer-Ready Scale</strong> — Positioned flush at the bottom of the viewport with refined miniature proportions, a slim steel-and-timber trackbed, and delicate rising steam that blends cleanly into your page.
+      </p>
+
+      <div class="control-dock">
+        <div class="dock-group">
+          <button class="btn btn-primary" id="btn-toggle" title="Start or smoothly brake to a halt">
+            <span id="toggle-icon">⏸</span> <span id="toggle-label">Brake &amp; Stop</span>
+          </button>
+          <button class="btn btn-danger" id="btn-ebrake" title="Hard brake with wheel sparks">
+            ⚡ E-Brake
+          </button>
+          <button class="btn" id="btn-reverse" title="Reverse travel direction">
+            ⇄ Reverse
+          </button>
+          <button class="btn btn-warm" id="btn-whistle" title="Blow steam whistle">
+            💨 Whistle
+          </button>
+        </div>
+
+        <div class="dock-group">
+          <div class="slider-wrap">
+            <span>Throttle</span>
+            <input type="range" id="throttle-slider" min="25" max="100" value="72" />
+            <span class="slider-val" id="throttle-val">72%</span>
+          </div>
+          <div class="slider-wrap">
+            <span>Scale</span>
+            <input type="range" id="scale-slider" min="30" max="150" value="55" />
+            <span class="slider-val" id="scale-val">0.55×</span>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="segmented" id="mode-seg" role="group" aria-label="Track mode">
+            <button type="button" data-mode="shuttle" class="active" title="Stops at stations near each side and reverses">Shuttle</button>
+            <button type="button" data-mode="passthrough" title="Passes continuously across and returns from opposite side">Pass-Through</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="segmented" id="size-seg" role="group" aria-label="Footer size preset">
+            <button type="button" data-size="compact" title="Ultra-slim base preset">Compact</button>
+            <button type="button" data-size="footer" class="active" title="Balanced footer base preset">Footer</button>
+            <button type="button" data-size="hero" title="Large showcase base preset">Hero</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <div class="segmented" id="theme-seg" role="group" aria-label="Scene lighting">
+            <button type="button" data-theme="night">Night</button>
+            <button type="button" data-theme="sunset" class="active">Sunset</button>
+            <button type="button" data-theme="day">Day</button>
+          </div>
+          <button class="btn active" id="btn-transparent" title="Blend sky seamlessly into your page background">
+            ✨ Seamless BG
+          </button>
+          <button class="btn" id="btn-audio" title="Toggle synthesized steam chug & whistle sound">
+            🔇 Sound
+          </button>
+        </div>
+      </div>
+
+      <details class="embed-details">
+        <summary>▸ Reusable Footer Embed Snippet &amp; JS API</summary>
+        <div class="embed-card">
+          <pre><code id="embed-code"><span class="tag">&lt;footer&gt;</span>
+  <span class="tag">&lt;realistic-train</span>
+    <span class="attr">scale</span>=<span class="val">"0.55"</span>        <span class="attr">transparent</span>=<span class="val">"true"</span>
+    <span class="attr">direction</span>=<span class="val">"ltr"</span>     <span class="attr">mode</span>=<span class="val">"shuttle"</span>
+    <span class="attr">theme</span>=<span class="val">"sunset"</span>      <span class="attr">throttle</span>=<span class="val">"0.72"</span>
+    <span class="attr">auto-loop</span>=<span class="val">"true"</span><span class="tag">&gt;&lt;/realistic-train&gt;</span>
+<span class="tag">&lt;/footer&gt;</span>
+
+// JS API: el.setScale(0.55) | el.start() | el.stop() | el.emergencyBrake() | el.reverse() | el.blowWhistle()</code></pre>
+          <button class="btn" id="btn-copy-snippet">Copy Tag</button>
+        </div>
+      </details>
+    </main>
+
+    <!-- Docked Page Footer with <realistic-train> -->
+    <footer class="train-footer-host">
+      <realistic-train
+        id="demoTrain"
+        size="footer"
+        scale="0.55"
+        transparent="true"
+        direction="ltr"
+        mode="shuttle"
+        theme="sunset"
+        throttle="0.72"
+        auto-loop="true">
+      </realistic-train>
+    </footer>
+  </div>
+
+  <!-- START_REALISTIC_TRAIN_COMPONENT -->
+  <!-- =====================================================================
+       REUSABLE WEB COMPONENT: <realistic-train>
+       Self-contained Shadow DOM component — portable to any HTML page.
+       Uses CSS custom properties for wheel rotation & suspension transforms,
+       GSAP ticker for high-precision physics, and Canvas for volumetric smoke.
+       ===================================================================== -->
+  <script>
+  (() => {
+    const BASE_REF_WIDTH = 940;
+    const LOCO_SHIFT = 452; // 2 extra bogeys (2 × 226 SVG units)
+    const TRAIN_SVG_WIDTH = BASE_REF_WIDTH + LOCO_SHIFT; // 1392
+    const TRAIN_SVG_HEIGHT = 230;
+    const RAIL_Y = 200; // Exact y-coordinate where all wheel rims contact the steel rail
+    const R_BIG = 34;   // Locomotive driving wheel radius
+    const R_SMALL = 19; // Locomotive leading wheels radius
+    const R_CAR = 21;   // Carriage wheels radius
+    const R_CRANK = 15; // Driving wheel crank-pin throw radius
+
+    /**
+     * Generates a realistic spoked steel railway wheel SVG group.
+     * Rotation is driven purely via CSS custom property `var(--rotVar)`.
+     */
+    function buildSpokedWheelSVG({ cx, cy, r, spokes, rotVar, hasCounterweight = false, hasCrank = false }) {
+      const innerRim = r - 4.2;
+      const hubR = r * 0.25;
+      let spokePaths = '';
+      for (let i = 0; i < spokes; i++) {
+        const a = (i / spokes) * Math.PI * 2;
+        const x1 = (cx + Math.cos(a) * (hubR * 0.7)).toFixed(2);
+        const y1 = (cy + Math.sin(a) * (hubR * 0.7)).toFixed(2);
+        const x2 = (cx + Math.cos(a) * innerRim).toFixed(2);
+        const y2 = (cy + Math.sin(a) * innerRim).toFixed(2);
+        spokePaths += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="url(#spokeGrad)" stroke-width="${r > 25 ? 2.4 : 1.7}" stroke-linecap="round"/>`;
+      }
+
+      // Crescent balance counterweight on the big locomotive driving wheel (opposite the crank pin)
+      const counterweight = hasCounterweight
+        ? `<path d="M ${(cx - innerRim * 0.88).toFixed(1)} ${(cy - 8).toFixed(1)}
+                   A ${innerRim.toFixed(1)} ${innerRim.toFixed(1)} 0 0 0 ${(cx - innerRim * 0.88).toFixed(1)} ${(cy + 8).toFixed(1)}
+                   L ${(cx - innerRim * 0.56).toFixed(1)} ${(cy + 5).toFixed(1)}
+                   A ${(innerRim * 0.62).toFixed(1)} ${(innerRim * 0.62).toFixed(1)} 0 0 1 ${(cx - innerRim * 0.56).toFixed(1)} ${(cy - 5).toFixed(1)} Z"
+                 fill="#1e293b" stroke="#475569" stroke-width="0.9"/>`
+        : '';
+
+      const crankBoss = hasCrank
+        ? `<circle cx="${(cx + R_CRANK).toFixed(1)}" cy="${cy}" r="4.6" fill="url(#brassGrad)" stroke="#7c2d12" stroke-width="1"/>
+           <circle cx="${(cx + R_CRANK).toFixed(1)}" cy="${cy}" r="1.8" fill="#fef3c7"/>`
+        : '';
+
+      return `
+        <g class="wheel-assembly">
+          <!-- Static dark drop shadow under wheel -->
+          <ellipse cx="${cx}" cy="${RAIL_Y + 1}" rx="${(r * 0.82).toFixed(1)}" ry="3.2" fill="rgba(0,0,0,0.55)"/>
+          <!-- Rotating CSS wheel -->
+          <g class="wheel-rotator" style="--rot: var(${rotVar}, 0deg); transform-origin: ${cx}px ${cy}px;">
+            <!-- Outer steel flange & tire -->
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="#0f172a" stroke="url(#steelTireGrad)" stroke-width="3.6"/>
+            <!-- Recessed dark cast-iron wheel dish -->
+            <circle cx="${cx}" cy="${cy}" r="${(r - 3.6).toFixed(1)}" fill="url(#wheelWellGrad)"/>
+            <!-- Inner machined ring -->
+            <circle cx="${cx}" cy="${cy}" r="${innerRim.toFixed(1)}" fill="none" stroke="#64748b" stroke-width="1.2" opacity="0.85"/>
+            ${spokePaths}
+            ${counterweight}
+            <!-- Center axle hub -->
+            <circle cx="${cx}" cy="${cy}" r="${hubR.toFixed(1)}" fill="url(#hubGrad)" stroke="#94a3b8" stroke-width="1.2"/>
+            <circle cx="${cx}" cy="${cy}" r="${(hubR * 0.45).toFixed(1)}" fill="#e2e8f0"/>
+            ${crankBoss}
+          </g>
+        </g>
+      `;
+    }
+
+    /**
+     * Builds the ultra-realistic 6-piece train SVG (5 bogeys + steam locomotive):
+     * Teal Caboose -> Signature Brand Bogey (SRIKANTH, clickable!) -> Purple -> Orange -> Green -> Cyan/Orange Locomotive
+     * Drawn facing RIGHT (LTR). RTL flips smoothly via CSS scaleX(-1) while keeping brand text upright.
+     */
+    function buildTrainSVG(brandName = 'SRIKANTH', brandUrl = 'https://srikanth.nandiraju.com') {
+      const safeName = String(brandName || 'SRIKANTH').replace(/[<>&"]/g, '');
+      const safeUrl = String(brandUrl || 'https://srikanth.nandiraju.com').replace(/"/g, '&quot;');
+
+      // Wheel sets for the 2 new rear bogeys (x: 14..210 and x: 240..436)
+      const tealWheels =
+        buildSpokedWheelSVG({ cx: 56, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' }) +
+        buildSpokedWheelSVG({ cx: 168, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' });
+
+      const brandWheels =
+        buildSpokedWheelSVG({ cx: 282, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' }) +
+        buildSpokedWheelSVG({ cx: 394, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' });
+
+      // Wheel sets for original 3 bogeys + locomotive (inside translate(LOCO_SHIFT, 0))
+      const purpleWheels =
+        buildSpokedWheelSVG({ cx: 56, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' }) +
+        buildSpokedWheelSVG({ cx: 168, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' });
+
+      const orangeWheels =
+        buildSpokedWheelSVG({ cx: 282, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' }) +
+        buildSpokedWheelSVG({ cx: 394, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' });
+
+      const greenWheels =
+        buildSpokedWheelSVG({ cx: 508, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' }) +
+        buildSpokedWheelSVG({ cx: 620, cy: RAIL_Y - R_CAR, r: R_CAR, spokes: 8, rotVar: '--wheel-car-deg' });
+
+      const locoWheels =
+        buildSpokedWheelSVG({ cx: 742, cy: RAIL_Y - R_BIG, r: R_BIG, spokes: 12, rotVar: '--wheel-big-deg', hasCounterweight: true, hasCrank: true }) +
+        buildSpokedWheelSVG({ cx: 816, cy: RAIL_Y - R_SMALL, r: R_SMALL, spokes: 8, rotVar: '--wheel-small-deg' }) +
+        buildSpokedWheelSVG({ cx: 864, cy: RAIL_Y - R_SMALL, r: R_SMALL, spokes: 8, rotVar: '--wheel-small-deg' });
+
+      return `
+        <svg class="train-svg" viewBox="0 0 ${TRAIN_SVG_WIDTH} ${TRAIN_SVG_HEIGHT}" width="${TRAIN_SVG_WIDTH}" height="${TRAIN_SVG_HEIGHT}" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+          <defs>
+            <!-- Metallic Chassis & Wheel Gradients -->
+            <linearGradient id="steelTireGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f8fafc"/>
+              <stop offset="35%" stop-color="#94a3b8"/>
+              <stop offset="70%" stop-color="#475569"/>
+              <stop offset="100%" stop-color="#e2e8f0"/>
+            </linearGradient>
+            <radialGradient id="wheelWellGrad" cx="45%" cy="38%" r="60%">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#090d16"/>
+            </radialGradient>
+            <linearGradient id="spokeGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#cbd5e1"/>
+              <stop offset="100%" stop-color="#64748b"/>
+            </linearGradient>
+            <radialGradient id="hubGrad" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#94a3b8"/>
+              <stop offset="65%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </radialGradient>
+            <linearGradient id="brassGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="45%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#92400e"/>
+            </linearGradient>
+            <linearGradient id="rodGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fdba74"/>
+              <stop offset="45%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#9a3412"/>
+            </linearGradient>
+            <linearGradient id="ironChassis" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#334155"/>
+              <stop offset="50%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#0b1120"/>
+            </linearGradient>
+
+            <!-- Locomotive Cyan Boiler & Orange Accents -->
+            <linearGradient id="locoBoiler" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0891b2"/>
+              <stop offset="22%" stop-color="#38bdf8"/>
+              <stop offset="38%" stop-color="#06b6d4"/>
+              <stop offset="75%" stop-color="#0284c7"/>
+              <stop offset="100%" stop-color="#0c4a6e"/>
+            </linearGradient>
+            <linearGradient id="locoCab" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#22d3ee"/>
+              <stop offset="30%" stop-color="#06b6d4"/>
+              <stop offset="85%" stop-color="#0369a1"/>
+              <stop offset="100%" stop-color="#082f49"/>
+            </linearGradient>
+            <linearGradient id="locoOrange" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fdba74"/>
+              <stop offset="30%" stop-color="#fb923c"/>
+              <stop offset="75%" stop-color="#ea580c"/>
+              <stop offset="100%" stop-color="#9a3412"/>
+            </linearGradient>
+            <linearGradient id="smokeboxGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#334155"/>
+              <stop offset="55%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+
+            <!-- Carriage 1: Green & Red -->
+            <linearGradient id="carGreenBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4ade80"/>
+              <stop offset="18%" stop-color="#22c55e"/>
+              <stop offset="75%" stop-color="#15803d"/>
+              <stop offset="100%" stop-color="#052e16"/>
+            </linearGradient>
+            <linearGradient id="carRedRoof" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fca5a5"/>
+              <stop offset="25%" stop-color="#ef4444"/>
+              <stop offset="85%" stop-color="#b91c1c"/>
+              <stop offset="100%" stop-color="#7f1d1d"/>
+            </linearGradient>
+
+            <!-- Carriage 2: Orange & Yellow -->
+            <linearGradient id="carOrangeBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fdba74"/>
+              <stop offset="18%" stop-color="#fb923c"/>
+              <stop offset="75%" stop-color="#ea580c"/>
+              <stop offset="100%" stop-color="#7c2d12"/>
+            </linearGradient>
+            <linearGradient id="carYellowRoof" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="30%" stop-color="#facc15"/>
+              <stop offset="85%" stop-color="#ca8a04"/>
+              <stop offset="100%" stop-color="#854d0e"/>
+            </linearGradient>
+
+            <!-- Carriage 3: Purple & Magenta -->
+            <linearGradient id="carPurpleBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#d8b4fe"/>
+              <stop offset="18%" stop-color="#a855f7"/>
+              <stop offset="75%" stop-color="#7e22ce"/>
+              <stop offset="100%" stop-color="#3b0764"/>
+            </linearGradient>
+            <linearGradient id="carMagentaRoof" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f5d0fe"/>
+              <stop offset="28%" stop-color="#e879f9"/>
+              <stop offset="80%" stop-color="#c026d3"/>
+              <stop offset="100%" stop-color="#701a75"/>
+            </linearGradient>
+
+            <!-- Carriage 5: Teal & Amber Observation Caboose -->
+            <linearGradient id="carTealBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2dd4bf"/>
+              <stop offset="20%" stop-color="#0d9488"/>
+              <stop offset="78%" stop-color="#115e59"/>
+              <stop offset="100%" stop-color="#042f2e"/>
+            </linearGradient>
+            <linearGradient id="carAmberRoof" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="30%" stop-color="#f59e0b"/>
+              <stop offset="85%" stop-color="#b45309"/>
+              <stop offset="100%" stop-color="#78350f"/>
+            </linearGradient>
+
+            <!-- Carriage 4: Royal Navy & Gold Signature Bogey (SRIKANTH) -->
+            <linearGradient id="carNavyBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3b82f6"/>
+              <stop offset="18%" stop-color="#1e40af"/>
+              <stop offset="75%" stop-color="#172554"/>
+              <stop offset="100%" stop-color="#090f26"/>
+            </linearGradient>
+            <linearGradient id="carGoldRoof" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fef9c3"/>
+              <stop offset="28%" stop-color="#facc15"/>
+              <stop offset="75%" stop-color="#d97706"/>
+              <stop offset="100%" stop-color="#78350f"/>
+            </linearGradient>
+            <linearGradient id="goldPlaque" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#090d1a"/>
+            </linearGradient>
+
+            <!-- Window Glass & Warm Interior Glow -->
+            <linearGradient id="winGlassDay" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+              <stop offset="45%" stop-color="#dbeafe" stop-opacity="0.88"/>
+              <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.9"/>
+            </linearGradient>
+            <linearGradient id="winGlassWarm" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fef9c3"/>
+              <stop offset="55%" stop-color="#fde047"/>
+              <stop offset="100%" stop-color="#f59e0b"/>
+            </linearGradient>
+            <linearGradient id="glassGlare" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+              <stop offset="45%" stop-color="#ffffff" stop-opacity="0.1"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+
+            <!-- Volumetric Headlight Beam -->
+            <linearGradient id="headlightBeam" x1="0" y1="0.5" x2="1" y2="0.5">
+              <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
+              <stop offset="35%" stop-color="#fde047" stop-opacity="0.26"/>
+              <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+            </linearGradient>
+            <filter id="beamBlur" x="-10%" y="-30%" width="130%" height="160%">
+              <feGaussianBlur stdDeviation="5"/>
+            </filter>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.5" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- ============================================================
+               CARRIAGE 5 — TEAL / AMBER OBSERVATION CABOOSE
+               ============================================================ -->
+          <g class="car-group car-5">
+            <!-- Coupler to Car 4 -->
+            <g class="coupler">
+              <rect x="206" y="164" width="32" height="7" rx="2.5" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.9"/>
+              <rect x="217" y="162" width="10" height="11" rx="2" fill="#475569"/>
+            </g>
+            <!-- Rear Observation Balcony Railing -->
+            <rect x="6" y="128" width="10" height="33" rx="2" fill="none" stroke="url(#brassGrad)" stroke-width="2.2"/>
+            <line x1="6" y1="142" x2="16" y2="142" stroke="url(#brassGrad)" stroke-width="1.6"/>
+            <!-- Underframe -->
+            <rect x="14" y="161" width="196" height="15" rx="3" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.8"/>
+            <!-- Main Body -->
+            <rect x="14" y="92" width="196" height="72" rx="6" fill="url(#carTealBody)" stroke="#115e59" stroke-width="1"/>
+            <rect x="16" y="94" width="192" height="10" rx="4" fill="#ffffff" opacity="0.16"/>
+            <!-- Gold & Mint Trim Stripes -->
+            <rect x="15" y="143" width="194" height="5" fill="#99f6e4" opacity="0.82"/>
+            <rect x="15" y="151" width="194" height="3.5" fill="#fde68a" opacity="0.72"/>
+            <!-- Amber Arched Roof + Cupola -->
+            <rect x="78" y="61" width="68" height="15" rx="4" fill="url(#carTealBody)" stroke="#115e59" stroke-width="1"/>
+            <rect x="72" y="57" width="80" height="7" rx="3" fill="url(#carAmberRoof)" stroke="#78350f" stroke-width="0.9"/>
+            <rect x="92" y="64" width="16" height="8" rx="2" class="win-pane"/>
+            <rect x="116" y="64" width="16" height="8" rx="2" class="win-pane"/>
+            <path d="M 8 94 C 8 78, 22 74, 34 74 L 190 74 C 202 74, 216 78, 216 94 Z" fill="url(#carAmberRoof)" stroke="#78350f" stroke-width="1"/>
+            <path d="M 22 79 L 202 79" stroke="#fef3c7" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+            <!-- 3 Arched Observation Windows -->
+            ${[36, 94, 152].map(wx => `
+              <g class="window-unit">
+                <rect x="${wx}" y="105" width="36" height="30" rx="10" fill="#042f2e"/>
+                <rect x="${wx + 2.5}" y="107.5" width="31" height="25" rx="8" class="win-pane"/>
+                <rect x="${wx + 2.5}" y="107.5" width="31" height="25" rx="8" fill="url(#glassGlare)"/>
+              </g>
+            `).join('')}
+            <!-- Wheels & Coupling Bar -->
+            ${tealWheels}
+            <rect x="52" y="176" width="120" height="5.5" rx="2.75" fill="url(#ironChassis)" stroke="#64748b" stroke-width="0.9"/>
+            <circle cx="56" cy="179" r="3" fill="#cbd5e1"/>
+            <circle cx="168" cy="179" r="3" fill="#cbd5e1"/>
+          </g>
+
+          <!-- ============================================================
+               CARRIAGE 4 — ROYAL NAVY & GOLD SIGNATURE BOGEY (SRIKANTH)
+               Clickable link -> https://srikanth.nandiraju.com
+               ============================================================ -->
+          <g class="car-group car-4">
+            <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="brand-bogey-link" aria-label="Visit ${safeName} website (${safeUrl})">
+              <title>Visit ${safeName} — ${safeUrl}</title>
+              <!-- Coupler to Car 3 -->
+              <g class="coupler">
+                <rect x="432" y="164" width="32" height="7" rx="2.5" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.9"/>
+                <rect x="443" y="162" width="10" height="11" rx="2" fill="#475569"/>
+              </g>
+              <!-- Underframe -->
+              <rect x="240" y="161" width="196" height="15" rx="3" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.8"/>
+              <!-- Main Royal Navy Body -->
+              <rect class="brand-body" x="240" y="92" width="196" height="72" rx="6" fill="url(#carNavyBody)" stroke="#f59e0b" stroke-width="1.4"/>
+              <rect x="242" y="94" width="192" height="10" rx="4" fill="#ffffff" opacity="0.16"/>
+              <!-- Twin Brushed Gold Pinstripes -->
+              <rect x="241" y="147" width="194" height="4" fill="url(#brassGrad)" opacity="0.95"/>
+              <rect x="241" y="154" width="194" height="2.2" fill="#fef08a" opacity="0.72"/>
+              <!-- Gleaming Gold Roof -->
+              <path d="M 234 94 C 234 78, 248 74, 260 74 L 416 74 C 428 74, 442 78, 442 94 Z" fill="url(#carGoldRoof)" stroke="#78350f" stroke-width="1"/>
+              <path d="M 248 79 L 428 79" stroke="#fef9c3" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+              <!-- Side Accent Windows -->
+              <g class="window-unit">
+                <rect x="249" y="106" width="22" height="30" rx="5" fill="#090f26"/>
+                <rect x="251.5" y="108.5" width="17" height="25" rx="3.5" class="win-pane"/>
+                <rect x="251.5" y="108.5" width="17" height="25" rx="3.5" fill="url(#glassGlare)"/>
+              </g>
+              <g class="window-unit">
+                <rect x="405" y="106" width="22" height="30" rx="5" fill="#090f26"/>
+                <rect x="407.5" y="108.5" width="17" height="25" rx="3.5" class="win-pane"/>
+                <rect x="407.5" y="108.5" width="17" height="25" rx="3.5" fill="url(#glassGlare)"/>
+              </g>
+              <!-- Center Brass-Framed Nameplate ("SRIKANTH") — counter-flipped on RTL so always readable! -->
+              <g class="brand-plaque">
+                <rect x="277" y="104" width="122" height="35" rx="6" fill="url(#goldPlaque)" stroke="url(#brassGrad)" stroke-width="2.2"/>
+                <rect x="280" y="107" width="116" height="29" rx="4" fill="none" stroke="#fef08a" stroke-width="0.7" opacity="0.45"/>
+                <text
+                  class="brand-text-unflip"
+                  x="338"
+                  y="128"
+                  text-anchor="middle"
+                  fill="#fef08a"
+                  font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                  font-size="18.5"
+                  font-weight="800"
+                  letter-spacing="1.6">${safeName}</text>
+              </g>
+              <!-- Wheels & Coupling Bar -->
+              ${brandWheels}
+              <rect x="278" y="176" width="120" height="5.5" rx="2.75" fill="url(#ironChassis)" stroke="#f59e0b" stroke-width="0.9"/>
+              <circle cx="282" cy="179" r="3" fill="#fde68a"/>
+              <circle cx="394" cy="179" r="3" fill="#fde68a"/>
+            </a>
+          </g>
+
+          <!-- Original 3 Carriages + Steam Locomotive shifted by LOCO_SHIFT (452) -->
+          <g transform="translate(${LOCO_SHIFT}, 0)">
+          <!-- ============================================================
+               CARRIAGE 3 — PURPLE / MAGENTA (3 Porthole Windows)
+               ============================================================ -->
+          <g class="car-group car-3">
+            <!-- Coupler to Car 2 -->
+            <g class="coupler">
+              <rect x="206" y="164" width="32" height="7" rx="2.5" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.9"/>
+              <rect x="217" y="162" width="10" height="11" rx="2" fill="#475569"/>
+            </g>
+            <!-- Underframe & Suspension -->
+            <rect x="14" y="161" width="196" height="15" rx="3" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.8"/>
+            <rect x="30" y="174" width="164" height="6" rx="2" fill="#0f172a"/>
+            <!-- Main Body -->
+            <rect x="14" y="92" width="196" height="72" rx="6" fill="url(#carPurpleBody)" stroke="#581c87" stroke-width="1"/>
+            <!-- Specular Body Highlight -->
+            <rect x="16" y="94" width="192" height="10" rx="4" fill="#ffffff" opacity="0.16"/>
+            <!-- Twin Lavender Horizontal Stripes (matching reference) -->
+            <rect x="15" y="142" width="194" height="5" fill="#e9d5ff" opacity="0.85"/>
+            <rect x="15" y="151" width="194" height="4" fill="#d8b4fe" opacity="0.72"/>
+            <!-- Magenta Overhanging Roof -->
+            <path d="M 8 94 C 8 78, 22 74, 34 74 L 190 74 C 202 74, 216 78, 216 94 Z" fill="url(#carMagentaRoof)" stroke="#701a75" stroke-width="1"/>
+            <path d="M 22 79 L 202 79" stroke="#fae8ff" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+            <!-- 3 Circular Porthole Windows -->
+            ${[52, 112, 172].map(wx => `
+              <g class="window-unit">
+                <circle cx="${wx}" cy="119" r="15.5" fill="#3b0764"/>
+                <circle cx="${wx}" cy="119" r="13.2" class="win-pane"/>
+                <circle cx="${wx}" cy="119" r="13.2" fill="url(#glassGlare)"/>
+                <circle cx="${wx}" cy="119" r="14.2" fill="none" stroke="#e9d5ff" stroke-width="1.8" opacity="0.8"/>
+              </g>
+            `).join('')}
+            <!-- Wheels & Coupling Bar -->
+            ${purpleWheels}
+            <rect x="52" y="176" width="120" height="5.5" rx="2.75" fill="url(#ironChassis)" stroke="#64748b" stroke-width="0.9"/>
+            <circle cx="56" cy="179" r="3" fill="#cbd5e1"/>
+            <circle cx="168" cy="179" r="3" fill="#cbd5e1"/>
+          </g>
+
+          <!-- ============================================================
+               CARRIAGE 2 — ORANGE / YELLOW (2 Side Windows + Center Door)
+               ============================================================ -->
+          <g class="car-group car-2">
+            <!-- Coupler to Car 1 -->
+            <g class="coupler">
+              <rect x="432" y="164" width="32" height="7" rx="2.5" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.9"/>
+              <rect x="443" y="162" width="10" height="11" rx="2" fill="#475569"/>
+            </g>
+            <!-- Underframe -->
+            <rect x="240" y="161" width="196" height="15" rx="3" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.8"/>
+            <!-- Main Body -->
+            <rect x="240" y="92" width="196" height="72" rx="6" fill="url(#carOrangeBody)" stroke="#9a3412" stroke-width="1"/>
+            <rect x="242" y="94" width="192" height="10" rx="4" fill="#ffffff" opacity="0.18"/>
+            <!-- Lower Apricot Stripe -->
+            <rect x="241" y="146" width="194" height="6" fill="#fed7aa" opacity="0.88"/>
+            <!-- Golden-Yellow Roof -->
+            <path d="M 234 94 C 234 78, 248 74, 260 74 L 416 74 C 428 74, 442 78, 442 94 Z" fill="url(#carYellowRoof)" stroke="#854d0e" stroke-width="1"/>
+            <path d="M 248 79 L 428 79" stroke="#fef9c3" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+            <!-- Left Split Window -->
+            <g class="window-unit">
+              <rect x="258" y="106" width="46" height="30" rx="4" fill="#7c2d12"/>
+              <rect x="260.5" y="108.5" width="41" height="25" rx="3" class="win-pane"/>
+              <rect x="260.5" y="108.5" width="41" height="25" rx="3" fill="url(#glassGlare)"/>
+              <line x1="281" y1="108" x2="281" y2="134" stroke="#9a3412" stroke-width="2.4"/>
+            </g>
+            <!-- Center Doorway with Window -->
+            <g class="window-unit">
+              <rect x="321" y="103" width="34" height="58" rx="4" fill="#c2410c" stroke="#7c2d12" stroke-width="1.2"/>
+              <rect x="325.5" y="107.5" width="25" height="28" rx="3" class="win-pane"/>
+              <rect x="325.5" y="107.5" width="25" height="28" rx="3" fill="url(#glassGlare)"/>
+              <circle cx="349" cy="142" r="2.2" fill="url(#brassGrad)"/>
+            </g>
+            <!-- Right Split Window -->
+            <g class="window-unit">
+              <rect x="372" y="106" width="46" height="30" rx="4" fill="#7c2d12"/>
+              <rect x="374.5" y="108.5" width="41" height="25" rx="3" class="win-pane"/>
+              <rect x="374.5" y="108.5" width="41" height="25" rx="3" fill="url(#glassGlare)"/>
+              <line x1="395" y1="108" x2="395" y2="134" stroke="#9a3412" stroke-width="2.4"/>
+            </g>
+            <!-- Wheels & Coupling Bar -->
+            ${orangeWheels}
+            <rect x="278" y="176" width="120" height="5.5" rx="2.75" fill="url(#ironChassis)" stroke="#64748b" stroke-width="0.9"/>
+            <circle cx="282" cy="179" r="3" fill="#cbd5e1"/>
+            <circle cx="394" cy="179" r="3" fill="#cbd5e1"/>
+          </g>
+
+          <!-- ============================================================
+               CARRIAGE 1 — GREEN / RED (3 Rounded Square Windows)
+               ============================================================ -->
+          <g class="car-group car-1">
+            <!-- Coupler to Locomotive -->
+            <g class="coupler">
+              <rect x="658" y="164" width="36" height="8" rx="2.5" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.9"/>
+              <rect x="671" y="161" width="11" height="14" rx="2" fill="#475569"/>
+            </g>
+            <!-- Underframe -->
+            <rect x="466" y="161" width="196" height="15" rx="3" fill="url(#ironChassis)" stroke="#475569" stroke-width="0.8"/>
+            <!-- Main Body -->
+            <rect x="466" y="92" width="196" height="72" rx="6" fill="url(#carGreenBody)" stroke="#14532d" stroke-width="1"/>
+            <rect x="468" y="94" width="192" height="10" rx="4" fill="#ffffff" opacity="0.16"/>
+            <!-- Twin Mint-Green Stripes -->
+            <rect x="467" y="142" width="194" height="5" fill="#bbf7d0" opacity="0.85"/>
+            <rect x="467" y="151" width="194" height="4" fill="#86efac" opacity="0.72"/>
+            <!-- Crimson Red Roof -->
+            <path d="M 460 94 C 460 78, 474 74, 486 74 L 642 74 C 654 74, 668 78, 668 94 Z" fill="url(#carRedRoof)" stroke="#7f1d1d" stroke-width="1"/>
+            <path d="M 474 79 L 654 79" stroke="#fee2e2" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+            <!-- 3 Rounded-Square Windows -->
+            ${[488, 546, 604].map(wx => `
+              <g class="window-unit">
+                <rect x="${wx}" y="105" width="36" height="30" rx="6" fill="#052e16"/>
+                <rect x="${wx + 2.5}" y="107.5" width="31" height="25" rx="4.5" class="win-pane"/>
+                <rect x="${wx + 2.5}" y="107.5" width="31" height="25" rx="4.5" fill="url(#glassGlare)"/>
+              </g>
+            `).join('')}
+            <!-- Wheels & Coupling Bar -->
+            ${greenWheels}
+            <rect x="504" y="176" width="120" height="5.5" rx="2.75" fill="url(#ironChassis)" stroke="#64748b" stroke-width="0.9"/>
+            <circle cx="508" cy="179" r="3" fill="#cbd5e1"/>
+            <circle cx="620" cy="179" r="3" fill="#cbd5e1"/>
+          </g>
+
+          <!-- ============================================================
+               LOCOMOTIVE — CYAN / ORANGE STEAM ENGINE (Ultra-Realistic)
+               ============================================================ -->
+          <g class="loco-group">
+            <!-- Volumetric Headlight Beam (visible in night/sunset) -->
+            <polygon class="headlight-cone" points="902,108 1190,64 1190,204 902,130" fill="url(#headlightBeam)" filter="url(#beamBlur)"/>
+
+            <!-- Heavy Iron Underframe & Firebox -->
+            <rect x="692" y="156" width="206" height="22" rx="4" fill="url(#ironChassis)" stroke="#475569" stroke-width="1"/>
+
+            <!-- Cowcatcher / Pilot (Orange Slatted Wedge) -->
+            <g class="cowcatcher">
+              <polygon points="894,160 932,197 894,197" fill="url(#locoOrange)" stroke="#7c2d12" stroke-width="1.2" stroke-linejoin="round"/>
+              <line x1="901" y1="167" x2="901" y2="196" stroke="#7c2d12" stroke-width="1.8"/>
+              <line x1="908" y1="174" x2="908" y2="196" stroke="#7c2d12" stroke-width="1.8"/>
+              <line x1="915" y1="181" x2="915" y2="196" stroke="#7c2d12" stroke-width="1.8"/>
+              <line x1="922" y1="188" x2="922" y2="196" stroke="#7c2d12" stroke-width="1.8"/>
+              <line x1="894" y1="160" x2="932" y2="197" stroke="#fed7aa" stroke-width="1.4" opacity="0.7"/>
+            </g>
+
+            <!-- Funnel Smokestack (Orange Flared Chimney) -->
+            <g class="smokestack">
+              <path d="M 857 96 L 851 56 L 881 56 L 875 96 Z" fill="url(#locoOrange)" stroke="#7c2d12" stroke-width="1"/>
+              <rect x="847" y="49" width="38" height="9" rx="3" fill="url(#locoOrange)" stroke="#7c2d12" stroke-width="1"/>
+              <rect x="850" y="51" width="32" height="2.5" rx="1" fill="#fed7aa" opacity="0.65"/>
+              <!-- Soot rim -->
+              <ellipse cx="866" cy="49.5" rx="15" ry="2.2" fill="#0f172a"/>
+            </g>
+
+            <!-- Steam Dome & Brass Whistle -->
+            <g class="steam-dome">
+              <path d="M 800 96 C 800 72, 830 72, 830 96 Z" fill="url(#locoOrange)" stroke="#7c2d12" stroke-width="1"/>
+              <path d="M 807 84 C 810 77, 818 77, 821 82" fill="none" stroke="#fef3c7" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+              <!-- Brass Steam Whistle -->
+              <rect x="813" y="65" width="4.5" height="11" rx="1.5" fill="url(#brassGrad)" stroke="#78350f" stroke-width="0.7"/>
+              <circle cx="815.2" cy="64.5" r="2.2" fill="#fde68a"/>
+            </g>
+
+            <!-- Cylindrical Boiler Barrel -->
+            <rect x="772" y="94" width="118" height="63" rx="6" fill="url(#locoBoiler)" stroke="#0c4a6e" stroke-width="1"/>
+            <!-- Specular Cylindrical Reflection Strip -->
+            <rect x="774" y="102" width="114" height="9" rx="4" fill="#ffffff" opacity="0.26"/>
+            <!-- Brass Boiler Bands -->
+            <rect x="795" y="94" width="3.5" height="63" fill="url(#brassGrad)" opacity="0.88"/>
+            <rect x="836" y="94" width="3.5" height="63" fill="url(#brassGrad)" opacity="0.88"/>
+            <rect x="876" y="94" width="3.5" height="63" fill="url(#brassGrad)" opacity="0.88"/>
+
+            <!-- Smokebox Front Face & Headlamp -->
+            <path d="M 888 94 L 896 96 C 903 102, 903 150, 896 156 L 888 157 Z" fill="url(#smokeboxGrad)" stroke="#0f172a" stroke-width="1"/>
+            <!-- Mounted Headlamp -->
+            <rect x="893" y="109" width="11" height="15" rx="3" fill="url(#ironChassis)" stroke="#94a3b8" stroke-width="1"/>
+            <ellipse cx="904" cy="116.5" rx="3.2" ry="6.2" class="headlamp-lens" fill="#fef08a" filter="url(#softGlow)"/>
+
+            <!-- Locomotive Cab -->
+            <rect x="692" y="62" width="84" height="96" rx="5" fill="url(#locoCab)" stroke="#0c4a6e" stroke-width="1"/>
+            <rect x="694" y="64" width="80" height="8" rx="3" fill="#ffffff" opacity="0.18"/>
+            <!-- Overhanging Orange Cab Roof -->
+            <path d="M 682 64 C 682 52, 694 49, 706 49 L 774 49 C 782 49, 786 54, 786 64 Z" fill="url(#locoOrange)" stroke="#7c2d12" stroke-width="1"/>
+            <path d="M 692 54 L 776 54" stroke="#fed7aa" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+
+            <!-- Cab Windows (Square + Narrow Side Window matching reference) -->
+            <g class="window-unit">
+              <rect x="703" y="75" width="34" height="34" rx="5" fill="#082f49"/>
+              <rect x="705.5" y="77.5" width="29" height="29" rx="3.5" class="win-pane"/>
+              <rect x="705.5" y="77.5" width="29" height="29" rx="3.5" fill="url(#glassGlare)"/>
+            </g>
+            <g class="window-unit">
+              <rect x="746" y="75" width="18" height="34" rx="4" fill="#082f49"/>
+              <rect x="748.5" y="77.5" width="13" height="29" rx="2.5" class="win-pane"/>
+              <rect x="748.5" y="77.5" width="13" height="29" rx="2.5" fill="url(#glassGlare)"/>
+            </g>
+
+            <!-- Orange Running Board / Footplate -->
+            <rect x="688" y="152" width="214" height="8" rx="3" fill="url(#locoOrange)" stroke="#7c2d12" stroke-width="0.9"/>
+            <rect x="690" y="153.5" width="210" height="2" rx="1" fill="#fed7aa" opacity="0.6"/>
+
+            <!-- Front Steam Cylinder Block -->
+            <rect x="850" y="160" width="38" height="22" rx="5" fill="url(#ironChassis)" stroke="#64748b" stroke-width="1.1"/>
+            <line x1="854" y1="164" x2="884" y2="164" stroke="#94a3b8" stroke-width="1.2" opacity="0.6"/>
+
+            <!-- Locomotive Wheels (1 Large Driving + 2 Small Leading) -->
+            ${locoWheels}
+
+            <!-- Reciprocating Piston Rod & Crosshead (CSS-driven from crank kinematics) -->
+            <g class="piston-group">
+              <rect x="812" y="169" width="44" height="4.5" rx="2" fill="url(#steelTireGrad)" stroke="#475569" stroke-width="0.6"/>
+              <rect x="807" y="165.5" width="11" height="11.5" rx="2" fill="url(#brassGrad)" stroke="#78350f" stroke-width="0.9"/>
+            </g>
+
+            <!-- Main Orange/Brass Connecting Rod (dynamically tracks driving wheel crank pin!) -->
+            <g class="connecting-rod-layer">
+              <line class="main-rod-shadow" x1="757" y1="166" x2="812" y2="171" stroke="rgba(0,0,0,0.45)" stroke-width="8" stroke-linecap="round"/>
+              <line class="main-rod" x1="757" y1="166" x2="812" y2="171" stroke="url(#rodGrad)" stroke-width="6.5" stroke-linecap="round"/>
+              <line class="main-rod-hl" x1="757" y1="166" x2="812" y2="171" stroke="#fed7aa" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+              <circle class="crank-pin-cap" cx="757" cy="166" r="4.5" fill="url(#brassGrad)" stroke="#7c2d12" stroke-width="1"/>
+              <circle class="wrist-pin-cap" cx="812" cy="171" r="3.5" fill="url(#brassGrad)" stroke="#7c2d12" stroke-width="0.9"/>
+            </g>
+
+            <!-- Leading Wheels Side Tie Bar -->
+            <rect x="812" y="178.5" width="56" height="4.5" rx="2.2" fill="url(#rodGrad)" stroke="#7c2d12" stroke-width="0.8"/>
+            <circle cx="816" cy="180.7" r="2.6" fill="#fde68a"/>
+            <circle cx="864" cy="180.7" r="2.6" fill="#fde68a"/>
+          </g>
+          </g>
+        </svg>
+      `;
+    }
+
+    /**
+     * Lightweight Web Audio Synthesizer for Steam Chugs, Air Brakes & Brass Whistle.
+     * Zero external audio assets required.
+     */
+    class SteamAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = false;
+        this.noiseBuffer = null;
+      }
+
+      enable() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          // Create 1.5s white noise buffer for steam chugs & brake hiss
+          const len = this.ctx.sampleRate * 1.5;
+          this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.enabled = true;
+      }
+
+      disable() {
+        this.enabled = false;
+      }
+
+      playChug(intensity = 0.6, speedRatio = 0.4) {
+        if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(280 + speedRatio * 420, now);
+        filter.Q.setValueAtTime(1.4, now);
+
+        const gain = this.ctx.createGain();
+        const dur = Math.max(0.08, 0.24 - speedRatio * 0.13);
+        const peak = 0.11 * Math.min(1, Math.max(0.25, intensity));
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(peak, now + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(filter).connect(gain).connect(this.ctx.destination);
+        src.start(now, Math.random() * 0.6, dur + 0.02);
+      }
+
+      playBrakeHiss(duration = 0.65) {
+        if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(1800, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.075, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        src.connect(filter).connect(gain).connect(this.ctx.destination);
+        src.start(now, 0, duration + 0.05);
+      }
+
+      playWhistle() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Classic 3-chime steam locomotive chord (D5, F#5, A5)
+        const freqs = [587.33, 739.99, 880.0];
+        const master = this.ctx.createGain();
+        master.gain.setValueAtTime(0.001, now);
+        master.gain.linearRampToValueAtTime(0.075, now + 0.12);
+        master.gain.setValueAtTime(0.07, now + 0.72);
+        master.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        master.connect(this.ctx.destination);
+
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = idx === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(f * 0.985, now);
+          osc.frequency.linearRampToValueAtTime(f, now + 0.14);
+          osc.connect(master);
+          osc.start(now);
+          osc.stop(now + 1.2);
+        });
+      }
+    }
+
+    /**
+     * <realistic-train> Custom Web Component
+     */
+    class RealisticTrainElement extends HTMLElement {
+      static get observedAttributes() {
+        return ['direction', 'mode', 'theme', 'throttle', 'auto-loop', 'scale', 'size', 'transparent', 'brand-name', 'brand-url'];
+      }
+
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.audio = new SteamAudioEngine();
+
+        // Physics & animation state
+        this.posX = 40;
+        this.velocity = 0;         // px/s (signed: + is right, - is left)
+        this.maxSpeedBase = 240;   // px/s at 100% throttle (auto-adjusted by size)
+        this.throttle = 0.72;
+        this.direction = 1;        // 1 = LTR, -1 = RTL
+        this.mode = 'shuttle';     // 'shuttle' | 'passthrough'
+        this.autoLoop = true;
+        this.theme = 'sunset';
+        this.size = 'footer';      // 'compact' | 'footer' | 'hero'
+        this.transparent = false;
+        this.userScale = 0.55;     // Holistic footer scale (scales train + track + bg + smoke)
+        this.railOffsetBottom = 17;
+        this.brandName = 'SRIKANTH';
+        this.brandUrl = 'https://srikanth.nandiraju.com';
+
+        this.state = 'starting';   // 'idle' | 'starting' | 'accelerating' | 'cruising' | 'braking' | 'reversing'
+        this.wantRunning = true;
+        this.emergencyBraking = false;
+        this.pendingReverse = false;
+        this.pauseTimer = 0;
+        this.startChugTimer = 0;
+        this.elapsed = 0;
+
+        // Wheel kinematics
+        this.distancePx = 0;
+        this.slipOffsetDeg = 0;
+        this.lastChugQuarter = 0;
+        this.pitchDeg = 0;
+        this.pitchVel = 0;
+        this.slackPx = 0;
+
+        // Smoke & Sparks particle pool
+        this.smokeParticles = [];
+        this.sparkParticles = [];
+        this.idleSmokeTimer = 0;
+        this.whistleTimer = 0;
+
+        this._tickBound = this._tick.bind(this);
+        this._resizeBound = this._handleResize.bind(this);
+      }
+
+      connectedCallback() {
+        this._syncAttributes();
+        this._render();
+        this._cacheElements();
+        this._handleResize();
+
+        // Initial placement
+        this.posX = this.direction === 1 ? this._getLeftStopX() : this._getRightStopX();
+        this.state = 'starting';
+        this.startChugTimer = 0.45;
+        this._applyVisuals(0.016);
+
+        window.addEventListener('resize', this._resizeBound);
+        if (window.gsap) {
+          gsap.ticker.add(this._tickBound);
+        } else {
+          this._rafLoop();
+        }
+      }
+
+      disconnectedCallback() {
+        window.removeEventListener('resize', this._resizeBound);
+        if (window.gsap) {
+          gsap.ticker.remove(this._tickBound);
+        }
+        if (this._rafId) cancelAnimationFrame(this._rafId);
+      }
+
+      attributeChangedCallback(name, oldVal, newVal) {
+        if (oldVal === newVal) return;
+        this._syncAttributes();
+        if (this.stageEl) {
+          this.stageEl.setAttribute('data-theme', this.theme);
+          this.stageEl.setAttribute('data-size', this.size);
+          this.stageEl.setAttribute('data-transparent', String(this.transparent));
+          this.stageEl.style.setProperty('--s', String(this.userScale));
+          this._handleResize();
+        }
+      }
+
+      _syncAttributes() {
+        const dirAttr = (this.getAttribute('direction') || 'ltr').toLowerCase();
+        this.direction = dirAttr === 'rtl' ? -1 : 1;
+        this.mode = (this.getAttribute('mode') || 'shuttle').toLowerCase();
+        this.theme = (this.getAttribute('theme') || 'sunset').toLowerCase();
+        const sz = (this.getAttribute('size') || 'footer').toLowerCase();
+        this.size = (sz === 'compact' || sz === 'hero') ? sz : 'footer';
+        this.transparent = this.getAttribute('transparent') === 'true';
+        this.autoLoop = this.getAttribute('auto-loop') !== 'false';
+        const thr = parseFloat(this.getAttribute('throttle'));
+        if (!Number.isNaN(thr)) this.throttle = Math.min(1, Math.max(0.15, thr));
+        const sc = parseFloat(this.getAttribute('scale'));
+        if (!Number.isNaN(sc) && sc >= 0.25 && sc <= 2.5) this.userScale = sc;
+        this.brandName = this.getAttribute('brand-name') || 'SRIKANTH';
+        this.brandUrl = this.getAttribute('brand-url') || 'https://srikanth.nandiraju.com';
+      }
+
+      // === Public API ===
+      start() {
+        this.wantRunning = true;
+        this.emergencyBraking = false;
+        if (this.state === 'idle' || this.state === 'braking') {
+          if (Math.abs(this.velocity) < 6) {
+            this.state = 'starting';
+            this.startChugTimer = 0.35;
+            this._emitCylinderSteam(8);
+          } else {
+            this.state = 'accelerating';
+          }
+          this._updateSignalLamp(true);
+        }
+      }
+
+      stop() {
+        this.wantRunning = false;
+        this.emergencyBraking = false;
+        if (Math.abs(this.velocity) > 2) {
+          this.state = 'braking';
+          this.audio.playBrakeHiss(0.7);
+        } else {
+          this.state = 'idle';
+        }
+        this._updateSignalLamp(false);
+      }
+
+      emergencyBrake() {
+        this.wantRunning = false;
+        this.emergencyBraking = true;
+        if (Math.abs(this.velocity) > 8) {
+          this.state = 'braking';
+          this.audio.playBrakeHiss(1.1);
+        } else {
+          this.state = 'idle';
+        }
+        this._updateSignalLamp(false);
+      }
+
+      reverse() {
+        this.pendingReverse = true;
+        this.wantRunning = true;
+        this.emergencyBraking = false;
+        if (Math.abs(this.velocity) > 8) {
+          this.state = 'braking';
+          this.audio.playBrakeHiss(0.65);
+        } else {
+          this._executeReverse();
+        }
+      }
+
+      setThrottle(value) {
+        this.throttle = Math.min(1, Math.max(0.15, Number(value) || 0.75));
+      }
+
+      setMode(mode) {
+        this.mode = mode === 'passthrough' ? 'passthrough' : 'shuttle';
+      }
+
+      setTheme(theme) {
+        this.theme = theme;
+        if (this.stageEl) this.stageEl.setAttribute('data-theme', theme);
+      }
+
+      setSize(size) {
+        this.size = (size === 'compact' || size === 'hero') ? size : 'footer';
+        if (this.stageEl) {
+          this.stageEl.setAttribute('data-size', this.size);
+          this._handleResize();
+          // Re-clamp position smoothly inside new bounds
+          const minX = this._getLeftStopX();
+          const maxX = this._getRightStopX();
+          if (this.mode === 'shuttle') {
+            this.posX = Math.max(minX, Math.min(maxX, this.posX));
+          }
+        }
+      }
+
+      setScale(value) {
+        const sc = parseFloat(value);
+        if (Number.isNaN(sc)) return;
+        this.userScale = Math.min(2.5, Math.max(0.25, sc));
+        if (this.stageEl) {
+          this.stageEl.style.setProperty('--s', String(this.userScale));
+          this._handleResize();
+          const minX = this._getLeftStopX();
+          const maxX = this._getRightStopX();
+          if (this.mode === 'shuttle') {
+            this.posX = Math.max(minX, Math.min(maxX, this.posX));
+          }
+        }
+      }
+
+      setTransparent(on) {
+        this.transparent = Boolean(on);
+        if (this.stageEl) this.stageEl.setAttribute('data-transparent', String(this.transparent));
+      }
+
+      setAudioEnabled(on) {
+        if (on) this.audio.enable();
+        else this.audio.disable();
+      }
+
+      blowWhistle() {
+        this.whistleTimer = 1.05;
+        this.audio.playWhistle();
+      }
+
+      _executeReverse() {
+        this.pendingReverse = false;
+        this.direction *= -1;
+        this.velocity = 0;
+        this.state = 'starting';
+        this.startChugTimer = 0.42;
+        this.blowWhistle();
+        this._emitCylinderSteam(10);
+        this._updateSignalLamp(true);
+      }
+
+      _render() {
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: block;
+              width: 100%;
+              contain: layout style;
+            }
+
+            .stage {
+              position: relative;
+              width: 100%;
+              --s: ${this.userScale};
+              --base-stage-h: 162px;
+              --base-rail-bottom: 30px;
+              --base-track-h: 32px;
+              --base-mtn-h: 76px;
+              --base-sig-w: 14px;
+              --base-sig-h: 62px;
+              --base-glint-w: 135px;
+              height: calc(var(--base-stage-h) * var(--s));
+              --rail-bottom: calc(var(--base-rail-bottom) * var(--s));
+              --track-height: calc(var(--base-track-h) * var(--s));
+              --mtn-height: calc(var(--base-mtn-h) * var(--s));
+              --signal-w: calc(var(--base-sig-w) * var(--s));
+              --signal-h: calc(var(--base-sig-h) * var(--s));
+              --glint-w: calc(var(--base-glint-w) * var(--s));
+              overflow: hidden;
+              user-select: none;
+              transition: background 0.6s ease;
+            }
+
+            /* === Size Presets (multiplied holistically by --s) === */
+            .stage[data-size="compact"] {
+              --base-stage-h: 126px;
+              --base-rail-bottom: 24px;
+              --base-track-h: 26px;
+              --base-mtn-h: 54px;
+              --base-sig-w: 12px;
+              --base-sig-h: 48px;
+              --base-glint-w: 105px;
+            }
+
+            .stage[data-size="footer"] {
+              --base-stage-h: 162px;
+              --base-rail-bottom: 30px;
+              --base-track-h: 32px;
+              --base-mtn-h: 76px;
+              --base-sig-w: 14px;
+              --base-sig-h: 62px;
+              --base-glint-w: 135px;
+            }
+
+            .stage[data-size="hero"] {
+              --base-stage-h: 360px;
+              --base-rail-bottom: 74px;
+              --base-track-h: 78px;
+              --base-mtn-h: 190px;
+              --base-sig-w: 22px;
+              --base-sig-h: 108px;
+              --base-glint-w: 220px;
+            }
+
+            /* Seamless Transparent Footer Mode */
+            .stage[data-transparent="true"] {
+              background: transparent !important;
+            }
+
+            .stage[data-transparent="true"] .stars,
+            .stage[data-transparent="true"] .celestial-orb {
+              opacity: 0 !important;
+            }
+
+            .stage[data-transparent="true"] .backdrop-svg {
+              opacity: 0.22;
+            }
+
+            /* === Atmospheric Themes === */
+            .stage[data-theme="night"] {
+              background: linear-gradient(180deg, #040814 0%, #0b1630 48%, #162544 78%, #0c1220 100%);
+              --window-fill: url(#winGlassWarm);
+              --window-glow: drop-shadow(0 0 8px rgba(253, 224, 71, 0.7));
+              --headlight-opacity: 0.96;
+              --mountain-far: #0a1226;
+              --mountain-near: #070d1b;
+              --rail-glint: #94a3b8;
+              --star-opacity: 0.9;
+              --sun-opacity: 0;
+              --moon-opacity: 1;
+            }
+
+            .stage[data-theme="sunset"] {
+              background: linear-gradient(180deg, #121530 0%, #3b2354 32%, #9a3446 62%, #ea733d 84%, #1c1926 100%);
+              --window-fill: url(#winGlassWarm);
+              --window-glow: drop-shadow(0 0 6px rgba(253, 224, 71, 0.55));
+              --headlight-opacity: 0.65;
+              --mountain-far: #2d1b3d;
+              --mountain-near: #191224;
+              --rail-glint: #fdba74;
+              --star-opacity: 0.25;
+              --sun-opacity: 0.9;
+              --moon-opacity: 0;
+            }
+
+            .stage[data-theme="day"] {
+              background: linear-gradient(180deg, #1d6fb8 0%, #4ba3e3 44%, #9fd5f7 76%, #cde7f5 90%, #2b3540 100%);
+              --window-fill: url(#winGlassDay);
+              --window-glow: none;
+              --headlight-opacity: 0.12;
+              --mountain-far: #5c88b0;
+              --mountain-near: #3b5c78;
+              --rail-glint: #f8fafc;
+              --star-opacity: 0;
+              --sun-opacity: 0.5;
+              --moon-opacity: 0;
+            }
+
+            /* Celestial Layer */
+            .stars {
+              position: absolute;
+              inset: 0 0 40% 0;
+              opacity: var(--star-opacity);
+              transition: opacity 0.8s ease;
+              background-image:
+                radial-gradient(1.4px 1.4px at 12% 18%, #fff, transparent),
+                radial-gradient(1px 1px at 26% 32%, #cbd5e1, transparent),
+                radial-gradient(1.6px 1.6px at 42% 14%, #fff, transparent),
+                radial-gradient(1.2px 1.2px at 58% 28%, #e2e8f0, transparent),
+                radial-gradient(1.5px 1.5px at 74% 16%, #fff, transparent),
+                radial-gradient(1px 1px at 88% 35%, #cbd5e1, transparent),
+                radial-gradient(1.3px 1.3px at 19% 45%, #fff, transparent),
+                radial-gradient(1.1px 1.1px at 66% 42%, #e2e8f0, transparent),
+                radial-gradient(1.4px 1.4px at 92% 12%, #fff, transparent);
+              pointer-events: none;
+            }
+
+            .celestial-orb {
+              position: absolute;
+              border-radius: 50%;
+              pointer-events: none;
+              transition: opacity 0.8s ease, transform 0.8s ease;
+            }
+
+            .moon {
+              top: calc(14px * var(--s));
+              right: 12%;
+              width: calc(34px * var(--s));
+              height: calc(34px * var(--s));
+              background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e8f0 55%, #94a3b8 100%);
+              box-shadow: 0 0 24px rgba(226, 232, 240, 0.45), 0 0 50px rgba(148, 163, 184, 0.22);
+              opacity: var(--moon-opacity);
+            }
+
+            .sun {
+              bottom: calc(var(--rail-bottom) + 10px * var(--s));
+              left: 50%;
+              transform: translateX(-50%);
+              width: calc(96px * var(--s));
+              height: calc(96px * var(--s));
+              background: radial-gradient(circle, #fef08a 0%, #fb923c 55%, rgba(234, 88, 12, 0) 100%);
+              filter: blur(2px);
+              opacity: var(--sun-opacity);
+            }
+
+            /* Parallax Mountain Backdrop */
+            .backdrop-svg {
+              position: absolute;
+              left: 0;
+              bottom: calc(var(--rail-bottom) - 1px);
+              width: 100%;
+              height: var(--mtn-height);
+              pointer-events: none;
+              transition: opacity 0.5s ease, height 0.4s ease;
+            }
+
+            .mtn-far { fill: var(--mountain-far); transition: fill 0.8s ease; }
+            .mtn-near { fill: var(--mountain-near); transition: fill 0.8s ease; }
+
+            /* Railway Signal Post */
+            .signal-post {
+              position: absolute;
+              right: 28px;
+              bottom: var(--rail-bottom);
+              width: var(--signal-w);
+              height: var(--signal-h);
+              z-index: 4;
+              pointer-events: none;
+              transition: height 0.4s ease, width 0.4s ease;
+            }
+
+            .signal-lamp {
+              transition: fill 0.3s, filter 0.3s;
+            }
+
+            /* Smoke & Spark Canvas */
+            .fx-canvas {
+              position: absolute;
+              inset: 0;
+              width: 100%;
+              height: 100%;
+              z-index: 14;
+              pointer-events: none;
+            }
+
+            /* Train Layer */
+            .train-track-anchor {
+              position: absolute;
+              left: 0;
+              bottom: var(--rail-bottom); /* Exact top surface of steel rail */
+              width: 100%;
+              height: 230px;
+              z-index: 10;
+              pointer-events: none;
+            }
+
+            .train-rig {
+              position: absolute;
+              left: 0;
+              bottom: -30px; /* RAIL_Y (200) sits at 30px above SVG bottom (230) */
+              width: ${TRAIN_SVG_WIDTH}px;
+              height: ${TRAIN_SVG_HEIGHT}px;
+              transform-origin: left 200px;
+              will-change: transform;
+            }
+
+            .train-flip {
+              width: 100%;
+              height: 100%;
+              transform-origin: center 200px;
+              will-change: transform;
+            }
+
+            .train-suspension {
+              width: 100%;
+              height: 100%;
+              transform-origin: center 200px;
+              transform: translateY(var(--bounce-y, 0px)) rotate(var(--pitch-deg, 0deg));
+              will-change: transform;
+            }
+
+            /* CSS-Driven Spoked Wheel Rotation */
+            .wheel-rotator {
+              transform: rotate(var(--rot, 0deg));
+              will-change: transform;
+            }
+
+            /* Coupler Slack Dynamics (carriages bunch slightly on brake, stretch on acceleration) */
+            .car-1 { transform: translateX(calc(var(--slack-px, 0px) * -1)); }
+            .car-2 { transform: translateX(calc(var(--slack-px, 0px) * -2)); }
+            .car-3 { transform: translateX(calc(var(--slack-px, 0px) * -3)); }
+            .car-4 { transform: translateX(calc(var(--slack-px, 0px) * -4)); }
+            .car-5 { transform: translateX(calc(var(--slack-px, 0px) * -5)); }
+
+            /* Clickable Signature Brand Bogey (SRIKANTH -> srikanth.nandiraju.com) */
+            .brand-bogey-link {
+              pointer-events: auto;
+              cursor: pointer;
+              outline: none;
+              transition: filter 0.25s ease;
+            }
+
+            .brand-bogey-link:hover,
+            .brand-bogey-link:focus-visible {
+              filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.85)) brightness(1.1);
+            }
+
+            .brand-text-unflip {
+              transform-box: fill-box;
+              transform-origin: center;
+              transform: scaleX(var(--dir-sign, 1));
+            }
+
+            /* Window & Headlight Theme Styling */
+            .win-pane {
+              fill: var(--window-fill);
+              filter: var(--window-glow);
+              transition: filter 0.6s ease;
+            }
+
+            .headlight-cone {
+              opacity: var(--headlight-opacity);
+              mix-blend-mode: screen;
+              transition: opacity 0.6s ease;
+            }
+
+            /* ============================================================
+               ULTRA-REALISTIC RAILROAD TRACKBED (Rail, Clips, Ties, Ballast)
+               ============================================================ */
+            .track-assembly {
+              position: absolute;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              height: var(--track-height);
+              z-index: 12;
+              pointer-events: none;
+              transition: height 0.4s ease;
+            }
+
+            /* Steel Rail Top Sheen */
+            .rail-head {
+              position: absolute;
+              top: calc(1px * var(--s));
+              left: 0;
+              right: 0;
+              height: max(1.5px, calc(3px * var(--s)));
+              background: linear-gradient(180deg, #ffffff 0%, var(--rail-glint) 45%, #475569 100%);
+              box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+              z-index: 5;
+            }
+
+            /* Steel Rail Web & Foot */
+            .rail-web {
+              position: absolute;
+              top: calc(4px * var(--s));
+              left: 0;
+              right: 0;
+              height: max(2px, calc(5px * var(--s)));
+              background: linear-gradient(180deg, #1e293b 0%, #334155 55%, #0f172a 100%);
+              border-bottom: 1px solid #475569;
+              z-index: 4;
+            }
+
+            /* Wooden Sleepers / Ties */
+            .sleepers {
+              position: absolute;
+              top: calc(7px * var(--s));
+              left: 0;
+              right: 0;
+              height: max(4px, calc(10px * var(--s)));
+              z-index: 3;
+              background-image: repeating-linear-gradient(
+                90deg,
+                #4a3222 0px,
+                #5c3d28 calc(3px * var(--s)),
+                #3a2518 calc(8px * var(--s)),
+                #24160e calc(11px * var(--s)),
+                transparent calc(11px * var(--s)),
+                transparent calc(22px * var(--s))
+              );
+              filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
+            }
+
+            /* Rail Tie Plates */
+            .tie-plates {
+              position: absolute;
+              top: calc(6px * var(--s));
+              left: 0;
+              right: 0;
+              height: max(2px, calc(4px * var(--s)));
+              z-index: 4;
+              background-image: repeating-linear-gradient(
+                90deg,
+                #64748b 0px,
+                #475569 calc(6px * var(--s)),
+                transparent calc(6px * var(--s)),
+                transparent calc(22px * var(--s))
+              );
+              background-position: calc(2px * var(--s)) 0;
+            }
+
+            /* Crushed Gravel Ballast Embankment */
+            .ballast {
+              position: absolute;
+              top: calc(12px * var(--s));
+              left: 0;
+              right: 0;
+              bottom: 0;
+              z-index: 1;
+              background:
+                radial-gradient(1.5px 1.2px at 6px 5px, rgba(255,255,255,0.14), transparent),
+                radial-gradient(2px 1.5px at 16px 10px, rgba(0,0,0,0.45), transparent),
+                radial-gradient(1.5px 1.2px at 26px 7px, rgba(203,213,225,0.12), transparent),
+                linear-gradient(180deg, #3a3735 0%, #272524 35%, #161519 75%, #070a12 100%);
+              background-size: 32px 16px, 32px 16px, 32px 16px, 100% 100%;
+            }
+
+            /* Hero size restores fuller rail proportions */
+            .stage[data-size="hero"] .rail-head { height: max(2px, calc(5px * var(--s))); top: calc(2px * var(--s)); }
+            .stage[data-size="hero"] .rail-web { height: max(3px, calc(8px * var(--s))); top: calc(7px * var(--s)); }
+            .stage[data-size="hero"] .sleepers { height: max(6px, calc(17px * var(--s))); top: calc(12px * var(--s)); background-image: repeating-linear-gradient(90deg, #4a3222 0px, #5c3d28 calc(5px * var(--s)), #3a2518 calc(14px * var(--s)), #24160e calc(18px * var(--s)), transparent calc(18px * var(--s)), transparent calc(36px * var(--s))); }
+            .stage[data-size="hero"] .tie-plates { height: max(2.5px, calc(6px * var(--s))); top: calc(10px * var(--s)); background-image: repeating-linear-gradient(90deg, #64748b 0px, #475569 calc(10px * var(--s)), transparent calc(10px * var(--s)), transparent calc(36px * var(--s))); }
+            .stage[data-size="hero"] .ballast { top: calc(20px * var(--s)); }
+
+            /* Dynamic Rail Reflection under Headlight */
+            .rail-headlight-glint {
+              position: absolute;
+              top: 0px;
+              width: var(--glint-w);
+              height: max(2px, calc(5px * var(--s)));
+              border-radius: 50%;
+              background: radial-gradient(ellipse at center, rgba(254, 240, 138, 0.9) 0%, rgba(253, 224, 71, 0) 72%);
+              z-index: 6;
+              opacity: var(--headlight-opacity);
+              will-change: transform;
+            }
+          </style>
+
+          <div class="stage" data-theme="${this.theme}" data-size="${this.size}" data-transparent="${this.transparent}">
+            <div class="stars"></div>
+            <div class="celestial-orb moon"></div>
+            <div class="celestial-orb sun"></div>
+
+            <!-- Scenic Layered Mountains -->
+            <svg class="backdrop-svg" viewBox="0 0 1440 220" preserveAspectRatio="none">
+              <path class="mtn-far" d="M0,220 L0,130 L130,68 L260,122 L420,42 L590,115 L770,54 L940,126 L1120,48 L1290,110 L1440,65 L1440,220 Z"/>
+              <path class="mtn-near" d="M0,220 L0,165 L180,118 L340,158 L520,104 L710,162 L890,112 L1090,156 L1260,108 L1440,148 L1440,220 Z"/>
+            </svg>
+
+            <!-- Live Railway Signal Post -->
+            <svg class="signal-post" viewBox="0 0 24 118">
+              <rect x="10" y="16" width="4" height="102" fill="#334155"/>
+              <rect x="6" y="112" width="12" height="6" rx="1" fill="#1e293b"/>
+              <rect x="4" y="6" width="16" height="32" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2"/>
+              <circle class="signal-lamp sig-red" cx="12" cy="15" r="4.2" fill="#3f1d1d"/>
+              <circle class="signal-lamp sig-green" cx="12" cy="29" r="4.2" fill="#22c55e" filter="drop-shadow(0 0 6px #22c55e)"/>
+            </svg>
+
+            <!-- Train Layer -->
+            <div class="train-track-anchor">
+              <div class="train-rig">
+                <div class="train-flip">
+                  <div class="train-suspension">
+                    ${buildTrainSVG(this.brandName, this.brandUrl)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Volumetric Smoke, Steam & Brake Sparks Canvas -->
+            <canvas class="fx-canvas"></canvas>
+
+            <!-- Ultra-Realistic Trackbed -->
+            <div class="track-assembly">
+              <div class="rail-headlight-glint"></div>
+              <div class="rail-head"></div>
+              <div class="rail-web"></div>
+              <div class="tie-plates"></div>
+              <div class="sleepers"></div>
+              <div class="ballast"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      _cacheElements() {
+        const sr = this.shadowRoot;
+        this.stageEl = sr.querySelector('.stage');
+        this.rigEl = sr.querySelector('.train-rig');
+        this.flipEl = sr.querySelector('.train-flip');
+        this.suspEl = sr.querySelector('.train-suspension');
+        this.canvas = sr.querySelector('.fx-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.glintEl = sr.querySelector('.rail-headlight-glint');
+
+        // Mechanical rod elements
+        this.pistonGroup = sr.querySelector('.piston-group');
+        this.mainRod = sr.querySelector('.main-rod');
+        this.mainRodShadow = sr.querySelector('.main-rod-shadow');
+        this.mainRodHl = sr.querySelector('.main-rod-hl');
+        this.crankPinCap = sr.querySelector('.crank-pin-cap');
+        this.wristPinCap = sr.querySelector('.wrist-pin-cap');
+
+        // Signal lamps
+        this.sigRed = sr.querySelector('.sig-red');
+        this.sigGreen = sr.querySelector('.sig-green');
+      }
+
+      _updateSignalLamp(isGo) {
+        if (!this.sigRed || !this.sigGreen) return;
+        if (isGo) {
+          this.sigRed.setAttribute('fill', '#3f1d1d');
+          this.sigRed.removeAttribute('filter');
+          this.sigGreen.setAttribute('fill', '#22c55e');
+          this.sigGreen.setAttribute('filter', 'drop-shadow(0 0 6px #22c55e)');
+        } else {
+          this.sigRed.setAttribute('fill', '#ef4444');
+          this.sigRed.setAttribute('filter', 'drop-shadow(0 0 6px #ef4444)');
+          this.sigGreen.setAttribute('fill', '#143322');
+          this.sigGreen.removeAttribute('filter');
+        }
+      }
+
+      _handleResize() {
+        if (!this.stageEl || !this.canvas) return;
+        this.stageEl.style.setProperty('--s', String(this.userScale));
+        const rect = this.stageEl.getBoundingClientRect();
+        this.stageWidth = rect.width || window.innerWidth;
+        this.stageHeight = rect.height || (162 * this.userScale);
+
+        // Sync rail bottom offset with active size preset * holistic scale
+        const railMap = { compact: 24, footer: 30, hero: 74 };
+        this.railOffsetBottom = (railMap[this.size] || 30) * this.userScale;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.round(this.stageWidth * dpr);
+        this.canvas.height = Math.round(this.stageHeight * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Size-aware responsive base scale multiplied by holistic `userScale`
+        const speedFactor = Math.max(0.55, Math.sqrt(this.userScale));
+        let responsiveScale;
+        if (this.size === 'compact') {
+          responsiveScale = Math.min(0.28, Math.max(0.18, (this.stageWidth * 0.22) / BASE_REF_WIDTH));
+          this.maxSpeedBase = 210 * speedFactor;
+        } else if (this.size === 'hero') {
+          responsiveScale = Math.min(0.70, Math.max(0.32, (this.stageWidth * 0.45) / BASE_REF_WIDTH));
+          this.maxSpeedBase = 330 * speedFactor;
+        } else {
+          responsiveScale = Math.min(0.38, Math.max(0.20, (this.stageWidth * 0.27) / BASE_REF_WIDTH));
+          this.maxSpeedBase = 245 * speedFactor;
+        }
+
+        // Ensure even the 6-car train keeps generous shuttle runway on narrow screens
+        const maxFitScale = (this.stageWidth * 0.72) / TRAIN_SVG_WIDTH;
+        this.effectiveScale = Math.min(maxFitScale, responsiveScale * this.userScale);
+        this.trainRenderWidth = TRAIN_SVG_WIDTH * this.effectiveScale;
+      }
+
+      _getLeftStopX() {
+        return Math.max(24, this.stageWidth * 0.045);
+      }
+
+      _getRightStopX() {
+        return Math.max(this._getLeftStopX() + 40, this.stageWidth - this.trainRenderWidth - Math.max(24, this.stageWidth * 0.045));
+      }
+
+      _rafLoop() {
+        let last = performance.now();
+        const step = (now) => {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          this._tick(0, dt * 1000);
+          this._rafId = requestAnimationFrame(step);
+        };
+        this._rafId = requestAnimationFrame(step);
+      }
+
+      /**
+       * Main Physics, Wheel Kinematics & Particle Simulation Step
+       */
+      _tick(time, deltaMs) {
+        const dt = Math.min(0.045, (deltaMs || 16.67) / 1000);
+        this.elapsed += dt;
+
+        const targetSpeed = this.maxSpeedBase * this.throttle;
+        const absVel = Math.abs(this.velocity);
+        let accel = 0;
+
+        // 1. State Machine & Realistic Train Physics
+        if (this.state === 'starting') {
+          this.startChugTimer -= dt;
+          // Initial steam pressure build-up + subtle wheel micro-slip burst
+          if (this.startChugTimer <= 0) {
+            this.state = 'accelerating';
+          }
+          // Gentle creep forward as steam cylinders engage
+          accel = this.direction * 32;
+          this.slipOffsetDeg += 260 * dt; // Subtle authentic driving wheel slip on start
+        } else if (this.state === 'accelerating' || this.state === 'cruising') {
+          if (!this.wantRunning) {
+            this.state = 'braking';
+          } else {
+            // Check shuttle braking distance
+            let shouldBrakeForStation = false;
+            if (this.mode === 'shuttle') {
+              const brakeDecel = 145; // px/s^2 comfortable service braking
+              const stoppingDist = (absVel * absVel) / (2 * brakeDecel) + 18;
+              if (this.direction === 1) {
+                const distToStop = this._getRightStopX() - this.posX;
+                if (distToStop <= stoppingDist) shouldBrakeForStation = true;
+              } else {
+                const distToStop = this.posX - this._getLeftStopX();
+                if (distToStop <= stoppingDist) shouldBrakeForStation = true;
+              }
+            }
+
+            if (shouldBrakeForStation) {
+              this.state = 'braking';
+              this.audio.playBrakeHiss(0.75);
+              this._updateSignalLamp(false);
+            } else {
+              // Realistic locomotive tractive curve: strong low-end torque tapering into drag
+              const speedErr = targetSpeed - absVel;
+              if (speedErr > 4) {
+                const traction = 128 * (0.45 + 0.55 * (1 - absVel / (targetSpeed + 40)));
+                accel = this.direction * Math.min(traction, speedErr * 3.2);
+                this.state = absVel > targetSpeed * 0.92 ? 'cruising' : 'accelerating';
+              } else if (speedErr < -4) {
+                // Coasting deceleration when throttle is lowered
+                accel = -Math.sign(this.velocity || this.direction) * 75;
+                this.state = 'cruising';
+              } else {
+                accel = 0;
+                this.state = 'cruising';
+              }
+            }
+          }
+        } else if (this.state === 'braking') {
+          const decelMag = this.emergencyBraking ? 380 : 148;
+          if (absVel <= decelMag * dt + 1.5) {
+            // Came to a complete stop!
+            this.velocity = 0;
+            accel = 0;
+            // Subtle damped stop-settle jolt
+            this.pitchVel += this.direction * (this.emergencyBraking ? 4.8 : 2.2);
+            this.emergencyBraking = false;
+
+            if (this.pendingReverse) {
+              this._executeReverse();
+            } else if (this.wantRunning && this.autoLoop && this.mode === 'shuttle') {
+              this.state = 'reversing';
+              this.pauseTimer = 1.65; // Station stop dwell before reversing
+            } else {
+              this.state = 'idle';
+            }
+          } else {
+            accel = -Math.sign(this.velocity) * decelMag;
+            // Emit brake sparks during heavy braking or emergency brake
+            if ((this.emergencyBraking && absVel > 35) || (absVel > 130 && Math.random() < 0.25)) {
+              this._emitBrakeSparks(this.emergencyBraking ? 3 : 1);
+            }
+          }
+        } else if (this.state === 'reversing') {
+          this.pauseTimer -= dt;
+          if (this.pauseTimer <= 0) {
+            this._executeReverse();
+          }
+        } else if (this.state === 'idle') {
+          this.velocity = 0;
+        }
+
+        // Integrate velocity & position
+        this.velocity += accel * dt;
+        const stepDx = this.velocity * dt;
+        this.posX += stepDx;
+
+        // Pass-Through mode wrap-around (exits offscreen, reverses direction, enters from opposite side)
+        if (this.mode === 'passthrough') {
+          const margin = 90;
+          if (this.direction === 1 && this.posX > this.stageWidth + margin) {
+            if (this.autoLoop) {
+              this.direction = -1;
+              this.posX = this.stageWidth + margin;
+              this.velocity = -Math.max(90, absVel * 0.65);
+              this.state = 'accelerating';
+            } else {
+              this.posX = -this.trainRenderWidth - margin;
+            }
+          } else if (this.direction === -1 && this.posX < -this.trainRenderWidth - margin) {
+            if (this.autoLoop) {
+              this.direction = 1;
+              this.posX = -this.trainRenderWidth - margin;
+              this.velocity = Math.max(90, absVel * 0.65);
+              this.state = 'accelerating';
+            } else {
+              this.posX = this.stageWidth + margin;
+            }
+          }
+        } else {
+          // Keep gently clamped inside shuttle rails
+          const minX = 12;
+          const maxX = Math.max(minX, this.stageWidth - this.trainRenderWidth - 12);
+          if (this.posX < minX && this.velocity < 0) {
+            this.posX = minX;
+            this.velocity = 0;
+          } else if (this.posX > maxX && this.velocity > 0) {
+            this.posX = maxX;
+            this.velocity = 0;
+          }
+        }
+
+        // 2. Wheel Rotation Kinematics (zero-slip rolling: dTheta = dDist / (r * scale))
+        const svgTravel = Math.abs(stepDx) / (this.effectiveScale || 1);
+        this.distancePx += svgTravel;
+
+        // Decay any startup wheel-slip smoothly
+        if (this.state !== 'starting') {
+          this.slipOffsetDeg *= Math.pow(0.08, dt);
+        }
+
+        // 3. Suspension Pitch & Coupler Slack Spring Physics
+        const targetPitch = Math.max(-1.1, Math.min(1.1, -(accel / 260) * this.direction));
+        const springK = 36;
+        const damping = 7.2;
+        this.pitchVel += ((targetPitch - this.pitchDeg) * springK - this.pitchVel * damping) * dt;
+        this.pitchDeg += this.pitchVel * dt;
+
+        const targetSlack = Math.max(-2.6, Math.min(2.6, (accel / 150) * this.direction));
+        this.slackPx += (targetSlack - this.slackPx) * Math.min(1, dt * 8);
+
+        // 4. Exhaust Chug Beats (4 beats per driving wheel revolution!)
+        const bigAngleRad = (this.distancePx / R_BIG) + (this.slipOffsetDeg * Math.PI / 180);
+        const currentQuarter = Math.floor(bigAngleRad / (Math.PI / 2));
+        if (currentQuarter !== this.lastChugQuarter && (this.state === 'starting' || this.state === 'accelerating' || this.state === 'cruising')) {
+          this.lastChugQuarter = currentQuarter;
+          const loadIntensity = this.state === 'starting' ? 1.0 : this.state === 'accelerating' ? 0.85 : 0.45;
+          this._emitSmokestackPuff(loadIntensity);
+          this.audio.playChug(loadIntensity, Math.min(1, absVel / this.maxSpeedBase));
+        }
+
+        // Idle & gentle continuous smoke wisps
+        this.idleSmokeTimer -= dt;
+        if (this.idleSmokeTimer <= 0) {
+          this.idleSmokeTimer = absVel < 15 ? 0.24 : 0.14;
+          this._emitSmokestackPuff(absVel < 15 ? 0.32 : 0.28, true);
+        }
+
+        // Whistle steam jet
+        if (this.whistleTimer > 0) {
+          this.whistleTimer -= dt;
+          if (Math.random() < 0.75) this._emitWhistleSteam();
+        }
+
+        // 5. Update DOM CSS Variables & SVG Rod Kinematics
+        this._applyVisuals(dt, bigAngleRad);
+
+        // 6. Render Volumetric Smoke & Sparks Canvas
+        this._updateAndRenderParticles(dt);
+
+        // 7. Broadcast Telemetry (~15fps throttled)
+        if (!this._lastTelemetry || this.elapsed - this._lastTelemetry > 0.07) {
+          this._lastTelemetry = this.elapsed;
+          const kmh = Math.round((absVel / this.maxSpeedBase) * 112);
+          const rpm = Math.round(((absVel / (this.effectiveScale || 1)) / (2 * Math.PI * R_BIG)) * 60);
+          this.dispatchEvent(new CustomEvent('train:telemetry', {
+            detail: {
+              state: this.state,
+              speedKmh: kmh,
+              driveRpm: rpm,
+              direction: this.direction === 1 ? 'ltr' : 'rtl'
+            },
+            bubbles: true,
+            composed: true
+          }));
+        }
+      }
+
+      _applyVisuals(dt, bigAngleRad = 0) {
+        const s = this.effectiveScale || 0.7;
+        const absVel = Math.abs(this.velocity);
+
+        // Rail-joint rhythmic suspension micro-bounce
+        const bounceAmp = Math.min(1.4, absVel / 220);
+        const bounceY = Math.sin(this.distancePx * 0.085) * bounceAmp;
+
+        // Apply main rig transform (position + scale)
+        this.rigEl.style.transform = `translate3d(${this.posX.toFixed(2)}px, 0, 0) scale(${s.toFixed(4)})`;
+        this.flipEl.style.transform = `scaleX(${this.direction})`;
+        this.suspEl.style.setProperty('--dir-sign', String(this.direction));
+
+        // CSS Custom Properties driving wheel rotation & suspension
+        const bigDeg = (bigAngleRad * 180) / Math.PI;
+        const smallDeg = ((this.distancePx / R_SMALL) * 180) / Math.PI;
+        const carDeg = ((this.distancePx / R_CAR) * 180) / Math.PI;
+
+        this.suspEl.style.setProperty('--wheel-big-deg', `${bigDeg.toFixed(2)}deg`);
+        this.suspEl.style.setProperty('--wheel-small-deg', `${smallDeg.toFixed(2)}deg`);
+        this.suspEl.style.setProperty('--wheel-car-deg', `${carDeg.toFixed(2)}deg`);
+        this.suspEl.style.setProperty('--pitch-deg', `${this.pitchDeg.toFixed(3)}deg`);
+        this.suspEl.style.setProperty('--bounce-y', `${bounceY.toFixed(2)}px`);
+        this.suspEl.style.setProperty('--slack-px', `${this.slackPx.toFixed(2)}px`);
+
+        // True Crank-Pin & Reciprocating Connecting Rod Geometry!
+        // Driving wheel center: (742, 166), crank radius: 15
+        const crankX = 742 + Math.cos(bigAngleRad) * R_CRANK;
+        const crankY = 166 + Math.sin(bigAngleRad) * R_CRANK;
+        // Piston crosshead slides horizontally along y = 171
+        const rodLength = 60;
+        const dy = 171 - crankY;
+        const wristX = crankX + Math.sqrt(Math.max(100, rodLength * rodLength - dy * dy));
+        const pistonShift = wristX - 812;
+
+        if (this.mainRod) {
+          const cxStr = crankX.toFixed(2);
+          const cyStr = crankY.toFixed(2);
+          const wxStr = wristX.toFixed(2);
+          this.mainRod.setAttribute('x1', cxStr);
+          this.mainRod.setAttribute('y1', cyStr);
+          this.mainRod.setAttribute('x2', wxStr);
+          this.mainRod.setAttribute('y2', '171');
+
+          this.mainRodShadow.setAttribute('x1', cxStr);
+          this.mainRodShadow.setAttribute('y1', (crankY + 2).toFixed(2));
+          this.mainRodShadow.setAttribute('x2', wxStr);
+          this.mainRodShadow.setAttribute('y2', '173');
+
+          this.mainRodHl.setAttribute('x1', cxStr);
+          this.mainRodHl.setAttribute('y1', (crankY - 1).toFixed(2));
+          this.mainRodHl.setAttribute('x2', wxStr);
+          this.mainRodHl.setAttribute('y2', '170');
+
+          this.crankPinCap.setAttribute('cx', cxStr);
+          this.crankPinCap.setAttribute('cy', cyStr);
+          this.wristPinCap.setAttribute('cx', wxStr);
+          this.wristPinCap.setAttribute('cy', '171');
+          this.pistonGroup.setAttribute('transform', `translate(${pistonShift.toFixed(2)}, 0)`);
+        }
+
+        // Dynamic rail headlight glint position
+        if (this.glintEl) {
+          const frontWorldX = this._svgToStage(905 + LOCO_SHIFT, RAIL_Y).x;
+          const glintW = (this.size === 'hero' ? 220 : this.size === 'compact' ? 105 : 135) * this.userScale;
+          const glintX = this.direction === 1 ? frontWorldX - 4 * this.userScale : frontWorldX - glintW + 4 * this.userScale;
+          this.glintEl.style.transform = `translate3d(${glintX.toFixed(1)}px, 0, 0)`;
+        }
+      }
+
+      /**
+       * Converts a point in the train's SVG coordinate space to live stage canvas coordinates.
+       */
+      _svgToStage(svgX, svgY) {
+        const s = this.effectiveScale || 0.2;
+        const flippedX = this.direction === 1 ? svgX : (TRAIN_SVG_WIDTH - svgX);
+        const railScreenY = this.stageHeight - (this.railOffsetBottom || 17);
+        return {
+          x: this.posX + flippedX * s,
+          y: railScreenY - (RAIL_Y - svgY) * s
+        };
+      }
+
+      _emitSmokestackPuff(intensity = 0.7, isWisp = false) {
+        const nozzle = this._svgToStage(866 + LOCO_SHIFT, 48);
+        const s = this.effectiveScale || 0.2;
+        const speedRatio = Math.abs(this.velocity) / this.maxSpeedBase;
+        const riseScale = Math.max(0.22, s * 1.18);
+
+        const count = isWisp ? 1 : (intensity > 0.75 ? 3 : 2);
+        for (let i = 0; i < count; i++) {
+          const darkness = isWisp
+            ? 205 + Math.random() * 35
+            : Math.round(150 + (1 - intensity) * 75 + Math.random() * 25);
+
+          this.smokeParticles.push({
+            x: nozzle.x + (Math.random() - 0.5) * 6 * s,
+            y: nozzle.y + (Math.random() - 0.5) * 3 * s,
+            vx: this.velocity * 0.26 - this.direction * (14 + speedRatio * 42) * Math.max(0.45, this.userScale) + (Math.random() - 0.5) * 10,
+            vy: -(44 + intensity * 56 + Math.random() * 18) * riseScale,
+            radius: (7.5 + Math.random() * 4.5 + intensity * 4.5) * Math.max(0.2, s),
+            growRate: (22 + Math.random() * 14 + speedRatio * 12) * Math.max(0.22, s),
+            alpha: isWisp ? 0.30 : (0.46 + intensity * 0.26),
+            age: 0,
+            maxAge: (1.25 + Math.random() * 0.8) * (isWisp ? 0.85 : 1.05),
+            tone: darkness,
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 1.5 + Math.random() * 1.5
+          });
+        }
+      }
+
+      _emitCylinderSteam(count = 6) {
+        const vent = this._svgToStage(868 + LOCO_SHIFT, 184);
+        const s = this.effectiveScale || 0.2;
+        for (let i = 0; i < count; i++) {
+          this.smokeParticles.push({
+            x: vent.x + (Math.random() - 0.5) * 8 * s,
+            y: vent.y,
+            vx: -this.direction * (25 + Math.random() * 55) * Math.max(0.45, this.userScale) + (Math.random() - 0.5) * 14,
+            vy: -(12 + Math.random() * 22) * Math.max(0.4, this.userScale),
+            radius: (5 + Math.random() * 4) * Math.max(0.22, s),
+            growRate: 24 * Math.max(0.22, s),
+            alpha: 0.52,
+            age: 0,
+            maxAge: 0.75 + Math.random() * 0.45,
+            tone: 245,
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 2.2
+          });
+        }
+      }
+
+      _emitWhistleSteam() {
+        const whistle = this._svgToStage(815 + LOCO_SHIFT, 62);
+        const s = this.effectiveScale || 0.2;
+        this.smokeParticles.push({
+          x: whistle.x + (Math.random() - 0.5) * 3,
+          y: whistle.y,
+          vx: this.velocity * 0.25 + (Math.random() - 0.5) * 10,
+          vy: -(115 + Math.random() * 40) * Math.max(0.28, s * 1.15),
+          radius: (4 + Math.random() * 3) * Math.max(0.2, s),
+          growRate: 22 * Math.max(0.22, s),
+          alpha: 0.65,
+          age: 0,
+          maxAge: 0.7 + Math.random() * 0.3,
+          tone: 252,
+          wobblePhase: Math.random() * 6,
+          wobbleFreq: 2.5
+        });
+      }
+
+      _emitBrakeSparks(count = 2) {
+        const wheelXs = [742 + LOCO_SHIFT, 620 + LOCO_SHIFT, 394 + LOCO_SHIFT, 168 + LOCO_SHIFT, 394, 168];
+        for (let i = 0; i < count; i++) {
+          const wx = wheelXs[Math.floor(Math.random() * wheelXs.length)];
+          const pt = this._svgToStage(wx, RAIL_Y);
+          const dir = Math.sign(this.velocity) || this.direction;
+          this.sparkParticles.push({
+            x: pt.x,
+            y: pt.y - 1,
+            vx: -dir * (80 + Math.random() * 140),
+            vy: -(30 + Math.random() * 85),
+            age: 0,
+            maxAge: 0.28 + Math.random() * 0.25
+          });
+        }
+      }
+
+      _updateAndRenderParticles(dt) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, this.stageWidth, this.stageHeight);
+
+        // 1. Volumetric Smoke & Steam Puffs
+        for (let i = this.smokeParticles.length - 1; i >= 0; i--) {
+          const p = this.smokeParticles[i];
+          p.age += dt;
+          if (p.age >= p.maxAge) {
+            this.smokeParticles.splice(i, 1);
+            continue;
+          }
+
+          const life = p.age / p.maxAge;
+          // Aerodynamic drag & upward thermal buoyancy
+          p.vx *= Math.pow(0.45, dt);
+          p.vy *= Math.pow(0.58, dt);
+          p.vy -= 14 * dt; // Buoyancy
+          p.x += (p.vx + Math.sin(p.wobblePhase + p.age * p.wobbleFreq) * 12) * dt;
+          p.y += p.vy * dt;
+          p.radius += p.growRate * dt * (1 - life * 0.35);
+
+          // Smooth fade-in then soft dissipation
+          const fade = life < 0.12 ? life / 0.12 : Math.pow(1 - (life - 0.12) / 0.88, 1.5);
+          const a = p.alpha * fade;
+          if (a <= 0.008) continue;
+
+          // Theme-tinted volumetric smoke shading
+          let r = p.tone, g = p.tone, b = p.tone;
+          if (this.theme === 'sunset') {
+            r = Math.min(255, p.tone + 22);
+            g = Math.max(0, p.tone - 6);
+            b = Math.max(0, p.tone - 18);
+          } else if (this.theme === 'night') {
+            r = Math.max(0, p.tone - 18);
+            g = Math.max(0, p.tone - 10);
+            b = Math.min(255, p.tone + 12);
+          }
+
+          const grad = ctx.createRadialGradient(
+            p.x - p.radius * 0.22, p.y - p.radius * 0.22, p.radius * 0.08,
+            p.x, p.y, p.radius
+          );
+          grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(a * 0.92).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(${Math.round(r * 0.85)}, ${Math.round(g * 0.85)}, ${Math.round(b * 0.88)}, ${(a * 0.45).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. Glowing Brake Sparks
+        if (this.sparkParticles.length) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = this.sparkParticles.length - 1; i >= 0; i--) {
+            const sp = this.sparkParticles[i];
+            sp.age += dt;
+            if (sp.age >= sp.maxAge) {
+              this.sparkParticles.splice(i, 1);
+              continue;
+            }
+            const prevX = sp.x;
+            const prevY = sp.y;
+            sp.vy += 320 * dt; // Gravity
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+
+            const alpha = 1 - sp.age / sp.maxAge;
+            ctx.strokeStyle = `rgba(255, 195, 70, ${alpha.toFixed(2)})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(prevX, prevY);
+            ctx.lineTo(sp.x, sp.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    if (!customElements.get('realistic-train')) {
+      customElements.define('realistic-train', RealisticTrainElement);
+    }
+  })();
+  </script>
+  <!-- END_REALISTIC_TRAIN_COMPONENT -->
+
+  <!-- Demo HUD Wiring -->
+  <script>
+    (() => {
+      const train = document.getElementById('demoTrain');
+      const btnToggle = document.getElementById('btn-toggle');
+      const toggleIcon = document.getElementById('toggle-icon');
+      const toggleLabel = document.getElementById('toggle-label');
+      const btnEbrake = document.getElementById('btn-ebrake');
+      const btnReverse = document.getElementById('btn-reverse');
+      const btnWhistle = document.getElementById('btn-whistle');
+      const btnTransparent = document.getElementById('btn-transparent');
+      const btnAudio = document.getElementById('btn-audio');
+      const slider = document.getElementById('throttle-slider');
+      const sliderVal = document.getElementById('throttle-val');
+
+      const telDot = document.getElementById('tel-dot');
+      const telState = document.getElementById('tel-state');
+      const telSpeed = document.getElementById('tel-speed');
+      const telRpm = document.getElementById('tel-rpm');
+      const telDir = document.getElementById('tel-dir');
+
+      let running = true;
+      let audioOn = false;
+      let transparentOn = true;
+
+      function syncToggleUI() {
+        toggleIcon.textContent = running ? '⏸' : '▶';
+        toggleLabel.textContent = running ? 'Brake & Stop' : 'Depart';
+      }
+
+      btnToggle.addEventListener('click', () => {
+        running = !running;
+        if (running) train.start();
+        else train.stop();
+        syncToggleUI();
+      });
+
+      btnEbrake.addEventListener('click', () => {
+        running = false;
+        train.emergencyBrake();
+        syncToggleUI();
+      });
+
+      btnReverse.addEventListener('click', () => {
+        running = true;
+        train.reverse();
+        syncToggleUI();
+      });
+
+      btnWhistle.addEventListener('click', () => {
+        train.blowWhistle();
+      });
+
+      const scaleSlider = document.getElementById('scale-slider');
+      const scaleVal = document.getElementById('scale-val');
+
+      slider.addEventListener('input', () => {
+        const pct = Number(slider.value);
+        sliderVal.textContent = `${pct}%`;
+        train.setThrottle(pct / 100);
+      });
+
+      scaleSlider.addEventListener('input', () => {
+        const sc = (Number(scaleSlider.value) / 100).toFixed(2);
+        scaleVal.textContent = `${sc}×`;
+        train.setScale(Number(sc));
+      });
+
+      document.querySelectorAll('#mode-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#mode-seg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          train.setMode(btn.dataset.mode);
+        });
+      });
+
+      document.querySelectorAll('#size-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#size-seg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          train.setSize(btn.dataset.size);
+        });
+      });
+
+      document.querySelectorAll('#theme-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#theme-seg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          train.setTheme(btn.dataset.theme);
+        });
+      });
+
+      btnTransparent.addEventListener('click', () => {
+        transparentOn = !transparentOn;
+        train.setTransparent(transparentOn);
+        btnTransparent.classList.toggle('active', transparentOn);
+        btnTransparent.textContent = transparentOn ? '✨ Seamless BG' : '🌄 Sky BG';
+      });
+
+      btnAudio.addEventListener('click', () => {
+        audioOn = !audioOn;
+        train.setAudioEnabled(audioOn);
+        btnAudio.classList.toggle('active', audioOn);
+        btnAudio.textContent = audioOn ? '🔊 Sound On' : '🔇 Sound';
+      });
+
+      // Live Telemetry updates from <realistic-train>
+      train.addEventListener('train:telemetry', (e) => {
+        const { state, speedKmh, driveRpm, direction } = e.detail;
+        telDot.setAttribute('data-state', state);
+        telState.textContent = state.toUpperCase();
+        telSpeed.textContent = `${speedKmh} km/h`;
+        telRpm.textContent = `${driveRpm}`;
+        telDir.textContent = direction === 'ltr' ? 'L → R' : 'R → L';
+      });
+
+      // Copy reusable tag button
+      const copyBtn = document.getElementById('btn-copy-snippet');
+      copyBtn.addEventListener('click', async () => {
+        const sc = (Number(scaleSlider.value) / 100).toFixed(2);
+        const snippet = `<footer>\n  <realistic-train scale="${sc}" transparent="${transparentOn}" direction="ltr" mode="shuttle" theme="sunset" throttle="0.72" auto-loop="true"></realistic-train>\n</footer>`;
+        try {
+          await navigator.clipboard.writeText(snippet);
+          copyBtn.textContent = 'Copied ✓';
+          setTimeout(() => (copyBtn.textContent = 'Copy Tag'), 1800);
+        } catch {
+          copyBtn.textContent = 'Select & Copy';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
