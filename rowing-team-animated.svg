@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="rowing-scene" width="1656" height="953" viewBox="-12 -12 1680 980" role="img" aria-labelledby="scene-title scene-description">
+<title id="scene-title">Rowing team animation rig</title><desc id="scene-description">Editable vector recreation of four smiling people in a beige boat, with three oars and no waves. Named parts and nested motion groups allow JavaScript animation.</desc>
+<!-- Inline this SVG in HTML to access its IDs. Geometry is real vector paths, not an embedded bitmap. Keep placement wrappers intact; animate the nested *-motion groups. Rotation pivots are given in local SVG coordinates in data-pivot. The README documents layering and joint constraints. -->
+<style>.line{stroke:#080909;stroke-width:11;stroke-linecap:round;stroke-linejoin:round}.white{fill:#fff}.blue{fill:#13bfe7}.wood{fill:#e0d1ba}.empty{fill:none}.detail{stroke:#080909;stroke-width:7;stroke-linecap:round;fill:none}.eye{fill:#080909;stroke:none}</style>
+<g id="scene-motion" data-pivot="828 650">
+<g id="crew-back-layer">
+<g id="rower-1" transform="translate(0 0)"><g id="rower-1-body-motion" data-pivot="155 565">
+<g id="rower-1-raised-arm-motion" data-pivot="182 447"><path id="rower-1-raised-arm" class="line white" d="M173 440 C109 437 82 390 101 329 C118 275 159 237 235 213 L256 228 C197 255 174 291 165 329 L205 413Z"/></g>
+<g id="rower-1-torso-motion" data-pivot="154 571"><path id="rower-1-shirt" class="line blue" d="M139 426 L201 451 C175 492 166 532 166 575 L105 575 C107 518 117 469 139 426Z"/></g>
+<g id="rower-1-head-motion" data-pivot="210 423"><ellipse id="rower-1-head" class="line white" cx="214" cy="365" rx="67" ry="65"/>
+<g id="rower-1-face"><g id="rower-1-eyes"><ellipse id="rower-1-eye-left" class="eye" cx="232" cy="361" rx="6" ry="7"/><ellipse id="rower-1-eye-right" class="eye" cx="260" cy="362" rx="6" ry="7"/></g><path id="rower-1-mouth" class="detail" d="M205 392 Q215 416 239 405"/></g></g>
+<g id="rower-1-forward-arm-motion" data-pivot="192 464"><path id="rower-1-forward-arm" class="line white" d="M197 459 C230 513 251 550 340 522 L351 547 C265 593 215 559 181 498Z"/></g>
+</g></g>
+<g id="rower-2" transform="translate(354 0)"><g id="rower-2-body-motion" data-pivot="155 565">
+<g id="rower-2-raised-arm-motion" data-pivot="182 447"><path id="rower-2-raised-arm" class="line white" d="M173 440 C109 437 82 390 101 329 C118 275 159 237 235 213 L256 228 C197 255 174 291 165 329 L205 413Z"/></g>
+<g id="rower-2-torso-motion" data-pivot="154 571"><path id="rower-2-shirt" class="line blue" d="M139 426 L201 451 C175 492 166 532 166 575 L105 575 C107 518 117 469 139 426Z"/></g>
+<g id="rower-2-head-motion" data-pivot="210 423"><ellipse id="rower-2-head" class="line white" cx="214" cy="365" rx="67" ry="65"/>
+<g id="rower-2-face"><g id="rower-2-eyes"><ellipse id="rower-2-eye-left" class="eye" cx="232" cy="361" rx="6" ry="7"/><ellipse id="rower-2-eye-right" class="eye" cx="260" cy="362" rx="6" ry="7"/></g><path id="rower-2-mouth" class="detail" d="M205 392 Q215 416 239 405"/></g></g>
+<g id="rower-2-forward-arm-motion" data-pivot="192 464"><path id="rower-2-forward-arm" class="line white" d="M197 459 C230 513 251 550 340 522 L351 547 C265 593 215 559 181 498Z"/></g>
+</g></g>
+<g id="rower-3" transform="translate(684 -20)"><g id="rower-3-body-motion" data-pivot="155 565">
+<g id="rower-3-raised-arm-motion" data-pivot="182 447"><path id="rower-3-raised-arm" class="line white" d="M173 440 C109 437 82 390 101 329 C118 275 159 237 235 213 L256 228 C197 255 174 291 165 329 L205 413Z"/></g>
+<g id="rower-3-torso-motion" data-pivot="154 571"><path id="rower-3-shirt" class="line blue" d="M139 426 L201 451 C175 492 166 532 166 575 L105 575 C107 518 117 469 139 426Z"/></g>
+<g id="rower-3-head-motion" data-pivot="210 423"><ellipse id="rower-3-head" class="line white" cx="214" cy="365" rx="67" ry="65"/>
+<g id="rower-3-face"><g id="rower-3-eyes"><ellipse id="rower-3-eye-left" class="eye" cx="232" cy="361" rx="6" ry="7"/><ellipse id="rower-3-eye-right" class="eye" cx="260" cy="362" rx="6" ry="7"/></g><path id="rower-3-mouth" class="detail" d="M205 392 Q215 416 239 405"/></g></g>
+<g id="rower-3-forward-arm-motion" data-pivot="192 464"><path id="rower-3-forward-arm" class="line white" d="M197 459 C230 513 251 550 340 522 L351 547 C265 593 215 559 181 498Z"/></g>
+</g></g>
+<g id="leader"><g id="leader-body-motion" data-pivot="1262 483">
+<g id="leader-legs-motion" data-pivot="1267 384"><path id="leader-thigh" class="line white" d="M1245 389 L1291 391 L1413 346 Q1433 339 1422 375 L1404 454 L1364 466 L1375 396 L1262 438 L1251 496 L1215 503Z"/></g>
+<g id="leader-pointing-arm-motion" data-pivot="1295 170"><path id="leader-pointing-arm" class="line empty" d="M1295 171 L1523 104"/><path id="leader-pointing-hand" class="line white" d="M1524 88 Q1550 60 1608 50 Q1634 45 1612 68 L1584 87 Q1580 113 1547 117 Q1511 120 1524 88Z"/></g>
+<g id="leader-bent-arm-motion" data-pivot="1214 193"><path id="leader-bent-arm" class="line white" d="M1214 188 L1146 271 Q1134 284 1151 297 L1223 345 Q1222 366 1210 365 Q1193 349 1188 362 Q1173 391 1206 393 Q1234 396 1240 369 L1250 330 L1181 278 L1236 219Z"/></g>
+<path id="leader-shirt" class="line blue" d="M1209 180 L1296 153 Q1328 280 1290 392 Q1265 402 1237 391 Q1254 287 1209 180Z"/>
+<g id="leader-head-motion" data-pivot="1242 158"><ellipse id="leader-head" class="line white" cx="1244" cy="83" rx="78" ry="78"/>
+<g id="leader-face"><g id="leader-eyes"><ellipse id="leader-eye-left" class="eye" cx="1265" cy="58" rx="6" ry="7"/><ellipse id="leader-eye-right" class="eye" cx="1295" cy="55" rx="6" ry="7"/></g><path id="leader-mouth" class="detail white" d="M1256 92 Q1280 104 1304 96 Q1297 138 1279 133 Q1257 127 1256 92Z"/></g></g>
+</g></g></g>
+<g id="boat"><g id="boat-motion" data-pivot="740 680"><path id="boat-hull" class="line wood" d="M7 572 C468 596 1064 553 1455 433 C1432 610 1371 756 1302 797 C1191 852 298 880 104 819 C46 796 16 655 7 572Z"/>
+<g id="boat-planks" class="detail"><path id="boat-plank-1" d="M182 640 Q814 650 1307 537"/><path id="boat-plank-2" d="M235 692 Q843 690 1299 591"/><path id="boat-plank-3" d="M285 744 Q825 731 1198 663"/></g><path id="boat-bow-detail" class="detail" d="M1402 490 Q1351 677 1254 776"/></g></g>
+<g id="oars">
+<g id="oar-1-placement" transform="translate(0 0)"><g id="oar-1" data-pivot="370 522"><path id="oar-1-shaft" class="line empty" stroke-width="18" d="M265 231 L481 815"/><g id="oar-1-blade-group"><path id="oar-1-blade" class="line wood" d="M445 803 L500 783 Q516 778 523 794 L566 890 Q575 910 553 918 L488 936 Q466 944 458 920 L435 830 Q430 812 445 803Z"/><path id="oar-1-blade-detail" class="detail" d="M481 812 L518 903"/></g></g></g>
+<g id="oar-2-placement" transform="translate(354 0)"><g id="oar-2" data-pivot="370 522"><path id="oar-2-shaft" class="line empty" stroke-width="18" d="M265 231 L481 815"/><g id="oar-2-blade-group"><path id="oar-2-blade" class="line wood" d="M445 803 L500 783 Q516 778 523 794 L566 890 Q575 910 553 918 L488 936 Q466 944 458 920 L435 830 Q430 812 445 803Z"/><path id="oar-2-blade-detail" class="detail" d="M481 812 L518 903"/></g></g></g>
+<g id="oar-3-placement" transform="translate(684 -20)"><g id="oar-3" data-pivot="370 522"><path id="oar-3-shaft" class="line empty" stroke-width="18" d="M265 231 L481 815"/><g id="oar-3-blade-group"><path id="oar-3-blade" class="line wood" d="M445 803 L500 783 Q516 778 523 794 L566 890 Q575 910 553 918 L488 936 Q466 944 458 920 L435 830 Q430 812 445 803Z"/><path id="oar-3-blade-detail" class="detail" d="M481 812 L518 903"/></g></g></g>
+</g><g id="hands-front-layer">
+<g id="rower-1-hands-placement" transform="translate(0 0)"><g id="rower-1-upper-hand-motion" data-pivot="260 218"><ellipse id="rower-1-upper-hand" class="line white" cx="260" cy="209" rx="37" ry="26"/></g><g id="rower-1-grip-motion" data-pivot="370 522"><circle id="rower-1-grip-hand" class="line white" cx="370" cy="522" r="32"/></g></g>
+<g id="rower-2-hands-placement" transform="translate(354 0)"><g id="rower-2-upper-hand-motion" data-pivot="260 218"><ellipse id="rower-2-upper-hand" class="line white" cx="260" cy="209" rx="37" ry="26"/></g><g id="rower-2-grip-motion" data-pivot="370 522"><circle id="rower-2-grip-hand" class="line white" cx="370" cy="522" r="32"/></g></g>
+<g id="rower-3-hands-placement" transform="translate(684 -20)"><g id="rower-3-upper-hand-motion" data-pivot="260 218"><ellipse id="rower-3-upper-hand" class="line white" cx="260" cy="209" rx="37" ry="26"/></g><g id="rower-3-grip-motion" data-pivot="370 522"><circle id="rower-3-grip-hand" class="line white" cx="370" cy="522" r="32"/></g></g>
+</g></g></svg>

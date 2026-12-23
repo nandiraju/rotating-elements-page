@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Srikanandiraju — Interactive Boat &amp; Rowing Crew Studio</title>
+  <meta name="description" content="Interactive vector animation studio for rowing-team-animated.svg and boat-no-waves.svg with live per-element controls, oar physics, and animated waves." />
+  <meta name="author" content="Srikanth Nandiraju" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-sky-top: #071929;
+      --bg-sky-mid: #0d3250;
+      --bg-sky-bot: #164e63;
+      --panel-bg: rgba(9, 24, 39, 0.86);
+      --panel-border: rgba(125, 211, 252, 0.16);
+      --ink: #f0f9ff;
+      --muted: #93c5fd;
+      --accent: #38bdf8;
+      --warm: #fbbf24;
+    }
+
+    html, body {
+      height: 100%;
+      background: linear-gradient(180deg, var(--bg-sky-top) 0%, var(--bg-sky-mid) 56%, var(--bg-sky-bot) 100%);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .app-layout {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      grid-template-columns: 1fr 340px;
+      grid-template-areas:
+        "topbar topbar"
+        "stage  inspector";
+    }
+
+    /* Top Bar */
+    .topbar {
+      grid-area: topbar;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 20px;
+      background: rgba(6, 17, 29, 0.72);
+      border-bottom: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: rgba(14, 34, 54, 0.65);
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    .back-link:hover {
+      color: #fff;
+      border-color: rgba(125, 211, 252, 0.4);
+      background: rgba(20, 50, 78, 0.85);
+    }
+
+    .title-group h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .title-group p {
+      font-size: 11.5px;
+      color: rgba(186, 230, 253, 0.72);
+      margin-top: 1px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(224, 242, 254, 0.7);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+      white-space: nowrap;
+    }
+
+    .segmented button.active {
+      background: rgba(56, 189, 248, 0.24);
+      color: #fff;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f0f9ff;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .btn.active,
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #fff;
+    }
+
+    /* Main Stage */
+    .stage {
+      grid-area: stage;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 24px 28px 60px;
+    }
+
+    .boats-grid {
+      position: relative;
+      z-index: 6;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+    }
+
+    .boat-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      max-width: 900px;
+      height: 100%;
+    }
+
+    .boat-card.hidden {
+      display: none;
+    }
+
+    .boat-card svg {
+      width: 100%;
+      height: auto;
+      max-height: 70vh;
+      display: block;
+      overflow: visible;
+      filter: drop-shadow(0 18px 26px rgba(3, 12, 24, 0.38));
+    }
+
+    .boat-badge {
+      position: absolute;
+      top: 6px;
+      left: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: rgba(186, 230, 253, 0.8);
+      background: rgba(6, 17, 29, 0.55);
+      border: 1px solid var(--panel-border);
+      padding: 4px 9px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    /* Highlight ring when hovering an element's control */
+    .el-highlight {
+      filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+    }
+
+    /* Animated Ocean Waves Backdrop & Foreground */
+    .waves-layer {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 40%;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .waves-back { z-index: 2; }
+    .waves-front { z-index: 10; }
+
+    .stage.no-waves .waves-layer {
+      opacity: 0;
+    }
+
+    .wave-svg {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Right-Side Per-Element Controls Inspector */
+    .inspector {
+      grid-area: inspector;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--panel-border);
+      backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 15;
+    }
+
+    .inspector-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--panel-border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .inspector-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .inspector-title-row h2 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .preset-chip {
+      appearance: none;
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(224, 242, 254, 0.82);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .preset-chip:hover,
+    .preset-chip.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #fff;
+    }
+
+    .inspector-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ctrl-section {
+      background: rgba(4, 14, 24, 0.45);
+      border: 1px solid rgba(125, 211, 252, 0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .ctrl-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 8px;
+      transition: background 0.15s ease;
+    }
+
+    .ctrl-row:hover {
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .ctrl-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .ctrl-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #e0f2fe;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .ctrl-label input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 13px;
+      height: 13px;
+      cursor: pointer;
+    }
+
+    .ctrl-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--warm);
+      min-width: 40px;
+      text-align: right;
+    }
+
+    .ctrl-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 4px;
+    }
+
+    /* Responsive mobile stacking */
+    @media (max-width: 900px) {
+      html, body { overflow: auto; }
+      .app-layout {
+        height: auto;
+        min-height: 100vh;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(340px, 52vh) auto;
+        grid-template-areas:
+          "topbar"
+          "stage"
+          "inspector";
+      }
+      .inspector {
+        border-left: none;
+        border-top: 1px solid var(--panel-border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Top Header & View Switcher -->
+    <header class="topbar">
+      <div class="brand">
+        <a class="back-link" href="index.html">← Demos</a>
+        <div class="title-group">
+          <h1>Boat &amp; Rowing Crew Studio</h1>
+          <p>Live per-element vector controls for rowing-team-animated.svg &amp; boat-no-waves.svg</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="segmented" id="view-seg" role="group" aria-label="Vector view">
+          <button type="button" data-view="team" class="active">🚣 Rowing Team</button>
+          <button type="button" data-view="solo">🛶 Solo Boat</button>
+          <button type="button" data-view="both">⛵ Both</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-play">⏸ Pause</button>
+        <button type="button" class="btn active" id="btn-waves">🌊 Waves On</button>
+        <button type="button" class="btn" id="btn-reset">↺ Reset</button>
+      </div>
+    </header>
+
+    <!-- Animation Stage -->
+    <main class="stage" id="stage">
+      <!-- Back Ocean Wave Layer -->
+      <div class="waves-layer waves-back">
+        <svg class="wave-svg" viewBox="0 0 1440 300" preserveAspectRatio="none">
+          <path id="waveBackPath" fill="rgba(14, 116, 144, 0.45)" d=""/>
+        </svg>
+      </div>
+
+      <div class="boats-grid" id="boatsGrid">
+        <!-- ==============================================================
+             VECTOR 1: rowing-team-animated.svg (4-Person Crew + 3 Oars)
+             ============================================================== -->
+        <div class="boat-card" id="card-team">
+          <span class="boat-badge">rowing-team-animated.svg</span>
+          <svg xmlns="http://www.w3.org/2000/svg" id="rowing-scene" width="1656" height="953" viewBox="-12 -12 1680 980" role="img" aria-label="Rowing team animation rig">
+            <style>
+              #rowing-scene .line{stroke:#080909;stroke-width:11;stroke-linecap:round;stroke-linejoin:round}
+              #rowing-scene .white{fill:#fff}
+              #rowing-scene .blue{fill:#13bfe7}
+              #rowing-scene .wood{fill:#e0d1ba}
+              #rowing-scene .empty{fill:none}
+              #rowing-scene .detail{stroke:#080909;stroke-width:7;stroke-linecap:round;fill:none}
+              #rowing-scene .eye{fill:#080909;stroke:none}
+            </style>
+            <g id="scene-motion" data-pivot="828 650">
+              <g id="crew-back-layer">
+                <g id="rower-1" transform="translate(0 0)"><g id="rower-1-body-motion" data-pivot="155 565">
+                  <g id="rower-1-raised-arm-motion" data-pivot="182 447"><path id="rower-1-raised-arm" class="line white" d="M173 440 C109 437 82 390 101 329 C118 275 159 237 235 213 L256 228 C197 255 174 291 165 329 L205 413Z"/></g>
+                  <g id="rower-1-torso-motion" data-pivot="154 571"><path id="rower-1-shirt" class="line blue" d="M139 426 L201 451 C175 492 166 532 166 575 L105 575 C107 518 117 469 139 426Z"/></g>
+                  <g id="rower-1-head-motion" data-pivot="210 423"><ellipse id="rower-1-head" class="line white" cx="214" cy="365" rx="67" ry="65"/>
+                    <g id="rower-1-face"><g id="rower-1-eyes"><ellipse id="rower-1-eye-left" class="eye" cx="232" cy="361" rx="6" ry="7"/><ellipse id="rower-1-eye-right" class="eye" cx="260" cy="362" rx="6" ry="7"/></g><path id="rower-1-mouth" class="detail" d="M205 392 Q215 416 239 405"/></g></g>
+                  <g id="rower-1-forward-arm-motion" data-pivot="192 464"><path id="rower-1-forward-arm" class="line white" d="M197 459 C230 513 251 550 340 522 L351 547 C265 593 215 559 181 498Z"/></g>
+                </g></g>
+                <g id="rower-2" transform="translate(354 0)"><g id="rower-2-body-motion" data-pivot="155 565">
+                  <g id="rower-2-raised-arm-motion" data-pivot="182 447"><path id="rower-2-raised-arm" class="line white" d="M173 440 C109 437 82 390 101 329 C118 275 159 237 235 213 L256 228 C197 255 174 291 165 329 L205 413Z"/></g>
+                  <g id="rower-2-torso-motion" data-pivot="154 571"><path id="rower-2-shirt" class="line blue" d="M139 426 L201 451 C175 492 166 532 166 575 L105 575 C107 518 117 469 139 426Z"/></g>
+                  <g id="rower-2-head-motion" data-pivot="210 423"><ellipse id="rower-2-head" class="line white" cx="214" cy="365" rx="67" ry="65"/>
+                    <g id="rower-2-face"><g id="rower-2-eyes"><ellipse id="rower-2-eye-left" class="eye" cx="232" cy="361" rx="6" ry="7"/><ellipse id="rower-2-eye-right" class="eye" cx="260" cy="362" rx="6" ry="7"/></g><path id="rower-2-mouth" class="detail" d="M205 392 Q215 416 239 405"/></g></g>
+                  <g id="rower-2-forward-arm-motion" data-pivot="192 464"><path id="rower-2-forward-arm" class="line white" d="M197 459 C230 513 251 550 340 522 L351 547 C265 593 215 559 181 498Z"/></g>
+                </g></g>
+                <g id="rower-3" transform="translate(684 -20)"><g id="rower-3-body-motion" data-pivot="155 565">
+                  <g id="rower-3-raised-arm-motion" data-pivot="182 447"><path id="rower-3-raised-arm" class="line white" d="M173 440 C109 437 82 390 101 329 C118 275 159 237 235 213 L256 228 C197 255 174 291 165 329 L205 413Z"/></g>
+                  <g id="rower-3-torso-motion" data-pivot="154 571"><path id="rower-3-shirt" class="line blue" d="M139 426 L201 451 C175 492 166 532 166 575 L105 575 C107 518 117 469 139 426Z"/></g>
+                  <g id="rower-3-head-motion" data-pivot="210 423"><ellipse id="rower-3-head" class="line white" cx="214" cy="365" rx="67" ry="65"/>
+                    <g id="rower-3-face"><g id="rower-3-eyes"><ellipse id="rower-3-eye-left" class="eye" cx="232" cy="361" rx="6" ry="7"/><ellipse id="rower-3-eye-right" class="eye" cx="260" cy="362" rx="6" ry="7"/></g><path id="rower-3-mouth" class="detail" d="M205 392 Q215 416 239 405"/></g></g>
+                  <g id="rower-3-forward-arm-motion" data-pivot="192 464"><path id="rower-3-forward-arm" class="line white" d="M197 459 C230 513 251 550 340 522 L351 547 C265 593 215 559 181 498Z"/></g>
+                </g></g>
+                <g id="leader"><g id="leader-body-motion" data-pivot="1262 483">
+                  <g id="leader-legs-motion" data-pivot="1267 384"><path id="leader-thigh" class="line white" d="M1245 389 L1291 391 L1413 346 Q1433 339 1422 375 L1404 454 L1364 466 L1375 396 L1262 438 L1251 496 L1215 503Z"/></g>
+                  <g id="leader-pointing-arm-motion" data-pivot="1295 170"><path id="leader-pointing-arm" class="line empty" d="M1295 171 L1523 104"/><path id="leader-pointing-hand" class="line white" d="M1524 88 Q1550 60 1608 50 Q1634 45 1612 68 L1584 87 Q1580 113 1547 117 Q1511 120 1524 88Z"/></g>
+                  <g id="leader-bent-arm-motion" data-pivot="1214 193"><path id="leader-bent-arm" class="line white" d="M1214 188 L1146 271 Q1134 284 1151 297 L1223 345 Q1222 366 1210 365 Q1193 349 1188 362 Q1173 391 1206 393 Q1234 396 1240 369 L1250 330 L1181 278 L1236 219Z"/></g>
+                  <path id="leader-shirt" class="line blue" d="M1209 180 L1296 153 Q1328 280 1290 392 Q1265 402 1237 391 Q1254 287 1209 180Z"/>
+                  <g id="leader-head-motion" data-pivot="1242 158"><ellipse id="leader-head" class="line white" cx="1244" cy="83" rx="78" ry="78"/>
+                    <g id="leader-face"><g id="leader-eyes"><ellipse id="leader-eye-left" class="eye" cx="1265" cy="58" rx="6" ry="7"/><ellipse id="leader-eye-right" class="eye" cx="1295" cy="55" rx="6" ry="7"/></g><path id="leader-mouth" class="detail white" d="M1256 92 Q1280 104 1304 96 Q1297 138 1279 133 Q1257 127 1256 92Z"/></g></g>
+                </g></g>
+              </g>
+              <g id="boat"><g id="boat-motion" data-pivot="740 680">
+                <path id="boat-hull" class="line wood" d="M7 572 C468 596 1064 553 1455 433 C1432 610 1371 756 1302 797 C1191 852 298 880 104 819 C46 796 16 655 7 572Z"/>
+                <g id="boat-planks" class="detail"><path id="boat-plank-1" d="M182 640 Q814 650 1307 537"/><path id="boat-plank-2" d="M235 692 Q843 690 1299 591"/><path id="boat-plank-3" d="M285 744 Q825 731 1198 663"/></g>
+                <path id="boat-bow-detail" class="detail" d="M1402 490 Q1351 677 1254 776"/>
+              </g></g>
+              <g id="oars">
+                <g id="oar-1-placement" transform="translate(0 0)"><g id="oar-1" data-pivot="370 522"><path id="oar-1-shaft" class="line empty" stroke-width="18" d="M265 231 L481 815"/><g id="oar-1-blade-group"><path id="oar-1-blade" class="line wood" d="M445 803 L500 783 Q516 778 523 794 L566 890 Q575 910 553 918 L488 936 Q466 944 458 920 L435 830 Q430 812 445 803Z"/><path id="oar-1-blade-detail" class="detail" d="M481 812 L518 903"/></g></g></g>
+                <g id="oar-2-placement" transform="translate(354 0)"><g id="oar-2" data-pivot="370 522"><path id="oar-2-shaft" class="line empty" stroke-width="18" d="M265 231 L481 815"/><g id="oar-2-blade-group"><path id="oar-2-blade" class="line wood" d="M445 803 L500 783 Q516 778 523 794 L566 890 Q575 910 553 918 L488 936 Q466 944 458 920 L435 830 Q430 812 445 803Z"/><path id="oar-2-blade-detail" class="detail" d="M481 812 L518 903"/></g></g></g>
+                <g id="oar-3-placement" transform="translate(684 -20)"><g id="oar-3" data-pivot="370 522"><path id="oar-3-shaft" class="line empty" stroke-width="18" d="M265 231 L481 815"/><g id="oar-3-blade-group"><path id="oar-3-blade" class="line wood" d="M445 803 L500 783 Q516 778 523 794 L566 890 Q575 910 553 918 L488 936 Q466 944 458 920 L435 830 Q430 812 445 803Z"/><path id="oar-3-blade-detail" class="detail" d="M481 812 L518 903"/></g></g></g>
+              </g>
+              <g id="hands-front-layer">
+                <g id="rower-1-hands-placement" transform="translate(0 0)"><g id="rower-1-upper-hand-motion" data-pivot="260 218"><ellipse id="rower-1-upper-hand" class="line white" cx="260" cy="209" rx="37" ry="26"/></g><g id="rower-1-grip-motion" data-pivot="370 522"><circle id="rower-1-grip-hand" class="line white" cx="370" cy="522" r="32"/></g></g>
+                <g id="rower-2-hands-placement" transform="translate(354 0)"><g id="rower-2-upper-hand-motion" data-pivot="260 218"><ellipse id="rower-2-upper-hand" class="line white" cx="260" cy="209" rx="37" ry="26"/></g><g id="rower-2-grip-motion" data-pivot="370 522"><circle id="rower-2-grip-hand" class="line white" cx="370" cy="522" r="32"/></g></g>
+                <g id="rower-3-hands-placement" transform="translate(684 -20)"><g id="rower-3-upper-hand-motion" data-pivot="260 218"><ellipse id="rower-3-upper-hand" class="line white" cx="260" cy="209" rx="37" ry="26"/></g><g id="rower-3-grip-motion" data-pivot="370 522"><circle id="rower-3-grip-hand" class="line white" cx="370" cy="522" r="32"/></g></g>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- ==============================================================
+             VECTOR 2: boat-no-waves.svg (Solo Rower in Wooden Boat)
+             ============================================================== -->
+        <div class="boat-card hidden" id="card-solo">
+          <span class="boat-badge">boat-no-waves.svg</span>
+          <svg xmlns="http://www.w3.org/2000/svg" id="solo-scene" width="1200" height="720" viewBox="30 80 360 200" role="img" aria-label="Person rowing a wooden boat">
+            <defs>
+              <linearGradient id="solo-wood" x1="0" y1="0" x2="0.2" y2="1"><stop stop-color="#e9e7d9"/><stop offset=".5" stop-color="#d8d5c2"/><stop offset="1" stop-color="#c6c4ae"/></linearGradient>
+              <pattern id="solo-grain" width="13" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M2 0V12 M6 0V12 M11 0V12" stroke="#aaa993" stroke-width=".5" opacity=".3"/></pattern>
+            </defs>
+            <g id="solo-rig" stroke="#111411" stroke-linecap="round" stroke-linejoin="round">
+              <g id="solo-person" stroke-width="2.3">
+                <path id="solo-back-arm" d="M201 151 Q209 176 223 178 L249 170" fill="none"/>
+                <path id="solo-shirt" d="M194 151 Q187 163 187 193 L201 192 Q201 169 211 157Z" fill="#58cce9"/>
+                <path d="M193 158 Q191 173 192 188" fill="none" stroke="#c3f3fc" stroke-width="2"/>
+                <g id="solo-head-group">
+                  <path id="solo-head-outline" d="M219 100 C200 101 185 111 185 128 C185 141 194 150 204 152" fill="#fff"/>
+                  <path id="solo-face" d="M228 130 C230 142 221 153 211 151 C198 149 192 139 196 128 C200 113 219 111 226 123 Q228 126 228 130Z" fill="#fff"/>
+                  <path id="solo-eyes" d="M210 128l-1 3 M221 128l-1 3" fill="none" stroke-width="2"/>
+                  <path id="solo-smile" d="M211 140 Q216 145 220 139" fill="none" stroke-width="1.5"/>
+                </g>
+                <path id="solo-front-arm" d="M207 158 Q217 183 231 179 L249 174" fill="none"/>
+              </g>
+              <g id="solo-boat" stroke-width="2.2">
+                <path id="solo-hull" d="M43 192 C139 197 278 193 376 157 C371 193 357 224 334 240 C278 258 144 268 79 254 C58 244 47 215 43 192Z" fill="url(#solo-wood)"/>
+                <path d="M43 192 C139 197 278 193 376 157 C371 193 357 224 334 240 C278 258 144 268 79 254 C58 244 47 215 43 192Z" fill="url(#solo-grain)" stroke="none"/>
+                <g id="solo-planks" fill="none" stroke-width="1.2">
+                  <path d="M90 207 Q231 211 338 183"/>
+                  <path d="M104 219 Q240 220 338 195"/>
+                  <path d="M116 230 Q232 231 311 212"/>
+                  <path d="M150 244 Q229 240 288 226"/>
+                  <path d="M365 172 Q358 207 333 234"/>
+                </g>
+              </g>
+              <g id="solo-oar" stroke-width="2.5">
+                <path id="solo-shaft" d="M229 102 L278 244" fill="none"/>
+                <path id="solo-grip" d="M220 99 C218 90 230 90 235 95 C242 101 235 103 225 106 C220 108 220 104 220 99Z" fill="#fff"/>
+                <path id="solo-blade" d="M271 242 L291 232 L303 253 Q290 263 276 267Z" fill="#d7d6c3"/>
+                <path d="M281 239 L288 261 M290 236 L297 256" fill="none" stroke-width="1.6"/>
+                <path id="solo-hand" d="M248 167 C253 163 261 166 262 172 C263 178 256 182 251 179 C246 177 244 171 248 167Z" fill="#fff" stroke="#41453e"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Front Translucent Ocean Wave Layer -->
+      <div class="waves-layer waves-front">
+        <svg class="wave-svg" viewBox="0 0 1440 300" preserveAspectRatio="none">
+          <path id="waveFrontPath" fill="rgba(56, 189, 248, 0.24)" stroke="rgba(186, 230, 253, 0.35)" stroke-width="2" d=""/>
+        </svg>
+      </div>
+    </main>
+
+    <!-- Per-Element Vector Rig Inspector -->
+    <aside class="inspector">
+      <div class="inspector-head">
+        <div class="inspector-title-row">
+          <h2>Element Rig Controls</h2>
+          <span id="speedReadout" class="ctrl-val">1.0×</span>
+        </div>
+        <input type="range" id="globalSpeed" class="ctrl-slider" min="0" max="250" value="100" title="Global animation speed" />
+        <div class="preset-row" id="presetRow">
+          <button type="button" class="preset-chip active" data-preset="cruise">Calm Cruise</button>
+          <button type="button" class="preset-chip" data-preset="sprint">Race Sprint</button>
+          <button type="button" class="preset-chip" data-preset="choppy">Choppy Sea</button>
+          <button type="button" class="preset-chip" data-preset="manual">Manual Pose</button>
+        </div>
+      </div>
+      <div class="inspector-body" id="inspectorBody"></div>
+    </aside>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+
+      // ================================================================
+      // STATE & PER-ELEMENT RIG CONFIGURATION
+      // Every element in BOTH vectors has: auto (bool), amp/angle, offset (manual deg/px)
+      // ================================================================
+      let activeView = 'team'; // 'team' | 'solo' | 'both'
+      let paused = false;
+      let wavesOn = true;
+      let globalSpeed = 1.0;
+      let t = 0;
+
+      const defaultState = () => ({
+        // --- ROWING TEAM (rowing-team-animated.svg) ---
+        teamBob:          { auto: true,  val: 14, min: -40, max: 40,  unit: 'px', label: 'Scene Bob',          target: '#scene-motion',              group: 'Team · Boat & Scene' },
+        teamBoatRock:     { auto: true,  val: 2.8, min: -12, max: 12, unit: '°',  label: 'Boat Hull Rock',     target: '#boat-motion',               group: 'Team · Boat & Scene' },
+        teamPhaseOffset:  { auto: false, val: 0,  min: 0,   max: 90,  unit: '°',  label: 'Crew Phase Stagger', target: '#oars',                      group: 'Team · Oars' },
+        teamOar1:         { auto: true,  val: 16, min: -35, max: 35,  unit: '°',  label: 'Oar 1 Stroke',       target: '#oar-1',                     group: 'Team · Oars' },
+        teamOar2:         { auto: true,  val: 16, min: -35, max: 35,  unit: '°',  label: 'Oar 2 Stroke',       target: '#oar-2',                     group: 'Team · Oars' },
+        teamOar3:         { auto: true,  val: 16, min: -35, max: 35,  unit: '°',  label: 'Oar 3 Stroke',       target: '#oar-3',                     group: 'Team · Oars' },
+        teamRowersBody:   { auto: true,  val: 9,  min: -24, max: 24,  unit: '°',  label: 'Rowers 1–3 Lean',    target: '#rower-1-body-motion',       group: 'Team · Rowers (1–3)' },
+        teamRowersHead:   { auto: true,  val: 6,  min: -20, max: 20,  unit: '°',  label: 'Rowers 1–3 Head',    target: '#rower-1-head-motion',       group: 'Team · Rowers (1–3)' },
+        teamRowersRaised: { auto: true,  val: 11, min: -25, max: 25,  unit: '°',  label: 'Raised Arms',        target: '#rower-1-raised-arm-motion', group: 'Team · Rowers (1–3)' },
+        teamRowersFwd:    { auto: true,  val: 10, min: -25, max: 25,  unit: '°',  label: 'Forward Arms',       target: '#rower-1-forward-arm-motion',group: 'Team · Rowers (1–3)' },
+        leaderBody:       { auto: true,  val: 5,  min: -18, max: 18,  unit: '°',  label: 'Captain Body Sway',  target: '#leader-body-motion',        group: 'Team · Captain (Bow)' },
+        leaderPointArm:   { auto: true,  val: 11, min: -30, max: 30,  unit: '°',  label: 'Pointing Arm',       target: '#leader-pointing-arm-motion',group: 'Team · Captain (Bow)' },
+        leaderBentArm:    { auto: true,  val: 7,  min: -22, max: 22,  unit: '°',  label: 'Hip / Bent Arm',     target: '#leader-bent-arm-motion',    group: 'Team · Captain (Bow)' },
+        leaderHead:       { auto: true,  val: 8,  min: -24, max: 24,  unit: '°',  label: 'Captain Head Nod',   target: '#leader-head-motion',        group: 'Team · Captain (Bow)' },
+        leaderLegs:       { auto: true,  val: 3,  min: -12, max: 12,  unit: '°',  label: 'Captain Legs Balance',target: '#leader-legs-motion',       group: 'Team · Captain (Bow)' },
+
+        // --- SOLO ROWER (boat-no-waves.svg) ---
+        soloBob:          { auto: true,  val: 6,  min: -20, max: 20,  unit: 'px', label: 'Boat Vertical Bob',  target: '#solo-rig',                  group: 'Solo · Boat & Oar' },
+        soloBoatRock:     { auto: true,  val: 3.5,min: -15, max: 15,  unit: '°',  label: 'Boat Hull Tilt',     target: '#solo-boat',                 group: 'Solo · Boat & Oar' },
+        soloOar:          { auto: true,  val: 18, min: -35, max: 35,  unit: '°',  label: 'Oar Sweep',          target: '#solo-oar',                  group: 'Solo · Boat & Oar' },
+        soloPersonLean:   { auto: true,  val: 8,  min: -22, max: 22,  unit: '°',  label: 'Rower Body Lean',    target: '#solo-person',               group: 'Solo · Rower' },
+        soloHeadNod:      { auto: true,  val: 6,  min: -20, max: 20,  unit: '°',  label: 'Head Nod',           target: '#solo-head-group',           group: 'Solo · Rower' },
+        soloFrontArm:     { auto: true,  val: 7,  min: -20, max: 20,  unit: '°',  label: 'Front Arm Pull',     target: '#solo-front-arm',            group: 'Solo · Rower' },
+        soloBackArm:      { auto: true,  val: 7,  min: -20, max: 20,  unit: '°',  label: 'Back Arm Pull',      target: '#solo-back-arm',             group: 'Solo · Rower' }
+      });
+
+      let state = defaultState();
+
+      // ================================================================
+      // CACHE SVG ELEMENTS & PIVOTS
+      // ================================================================
+      function getNode(id, fallbackPivot = [0, 0]) {
+        const el = $(id);
+        if (!el) return null;
+        const p = el.dataset && el.dataset.pivot
+          ? el.dataset.pivot.split(' ').map(Number)
+          : fallbackPivot;
+        return { el, px: p[0], py: p[1] };
+      }
+
+      function rot(node, deg) {
+        if (!node) return;
+        node.el.setAttribute('transform', `rotate(${deg.toFixed(2)} ${node.px} ${node.py})`);
+      }
+
+      const team = {
+        scene:   getNode('scene-motion', [828, 650]),
+        boat:    getNode('boat-motion', [740, 680]),
+        oars:    [getNode('oar-1'), getNode('oar-2'), getNode('oar-3')],
+        rowers:  [1, 2, 3].map((i) => ({
+          body:      getNode(`rower-${i}-body-motion`),
+          raisedArm: getNode(`rower-${i}-raised-arm-motion`),
+          head:      getNode(`rower-${i}-head-motion`),
+          eyes:      getNode(`rower-${i}-eyes`, [246, 362]),
+          fwdArm:    getNode(`rower-${i}-forward-arm-motion`),
+          upperHand: getNode(`rower-${i}-upper-hand-motion`),
+          gripHand:  getNode(`rower-${i}-grip-motion`)
+        })),
+        leader: {
+          body:     getNode('leader-body-motion'),
+          legs:     getNode('leader-legs-motion'),
+          pointArm: getNode('leader-pointing-arm-motion'),
+          bentArm:  getNode('leader-bent-arm-motion'),
+          head:     getNode('leader-head-motion'),
+          eyes:     getNode('leader-eyes', [1280, 56])
+        }
+      };
+
+      const solo = {
+        rig:      getNode('solo-rig', [210, 220]),
+        boat:     getNode('solo-boat', [210, 220]),
+        person:   getNode('solo-person', [198, 192]),
+        head:     getNode('solo-head-group', [206, 150]),
+        eyes:     getNode('solo-eyes', [215, 130]),
+        frontArm: getNode('solo-front-arm', [207, 158]),
+        backArm:  getNode('solo-back-arm', [201, 151]),
+        oar:      getNode('solo-oar', [254, 174])
+      };
+
+      const waveBackPath = $('waveBackPath');
+      const waveFrontPath = $('waveFrontPath');
+
+      // ================================================================
+      // BUILD DYNAMIC PER-ELEMENT INSPECTOR UI
+      // ================================================================
+      const inspectorBody = $('inspectorBody');
+      const controlRefs = {};
+
+      function buildInspector() {
+        inspectorBody.innerHTML = '';
+        Object.keys(controlRefs).forEach((k) => delete controlRefs[k]);
+
+        // Group controls by section, filtered by activeView
+        const sections = new Map();
+        for (const [key, cfg] of Object.entries(state)) {
+          const isTeam = cfg.group.startsWith('Team');
+          if (activeView === 'team' && !isTeam) continue;
+          if (activeView === 'solo' && isTeam) continue;
+          if (!sections.has(cfg.group)) sections.set(cfg.group, []);
+          sections.get(cfg.group).push([key, cfg]);
+        }
+
+        for (const [groupName, items] of sections.entries()) {
+          const sec = document.createElement('div');
+          sec.className = 'ctrl-section';
+          sec.innerHTML = `<div class="ctrl-section-title"><span>${groupName}</span></div>`;
+
+          for (const [key, cfg] of items) {
+            const row = document.createElement('div');
+            row.className = 'ctrl-row';
+
+            const top = document.createElement('div');
+            top.className = 'ctrl-row-top';
+
+            const label = document.createElement('label');
+            label.className = 'ctrl-label';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = cfg.auto;
+            cb.title = 'Toggle automatic animation (uncheck for manual static angle)';
+            if (key === 'teamPhaseOffset') cb.style.display = 'none';
+            const txt = document.createElement('span');
+            txt.textContent = cfg.label;
+            label.append(cb, txt);
+
+            const valEl = document.createElement('span');
+            valEl.className = 'ctrl-val';
+            valEl.textContent = `${cfg.val}${cfg.unit}`;
+
+            top.append(label, valEl);
+
+            const slider = document.createElement('input');
+            slider.type = 'range';
+            slider.className = 'ctrl-slider';
+            slider.min = String(cfg.min);
+            slider.max = String(cfg.max);
+            slider.step = cfg.max <= 15 ? '0.5' : '1';
+            slider.value = String(cfg.val);
+
+            cb.addEventListener('change', () => {
+              state[key].auto = cb.checked;
+            });
+
+            slider.addEventListener('input', () => {
+              state[key].val = parseFloat(slider.value);
+              valEl.textContent = `${state[key].val}${cfg.unit}`;
+            });
+
+            // Highlight target SVG element on hover!
+            row.addEventListener('mouseenter', () => {
+              const targetEl = document.querySelector(cfg.target);
+              if (targetEl) targetEl.classList.add('el-highlight');
+            });
+            row.addEventListener('mouseleave', () => {
+              const targetEl = document.querySelector(cfg.target);
+              if (targetEl) targetEl.classList.remove('el-highlight');
+            });
+
+            row.append(top, slider);
+            sec.appendChild(row);
+            controlRefs[key] = { cb, slider, valEl };
+          }
+          inspectorBody.appendChild(sec);
+        }
+      }
+
+      // Compute element value: oscillating if `auto` is checked, or static pose if unchecked
+      function evalCtrl(key, waveVal) {
+        const c = state[key];
+        return c.auto ? waveVal * c.val : c.val;
+      }
+
+      // ================================================================
+      // ANIMATION LOOP (GSAP TICKER)
+      // ================================================================
+      let blinkTimer = 3.1;
+      let blinkScaleY = 1;
+
+      function triggerBlink() {
+        if (!window.gsap) return;
+        const obj = { s: 1 };
+        gsap.timeline({ onUpdate: () => { blinkScaleY = obj.s; } })
+          .to(obj, { s: 0.08, duration: 0.08, ease: 'power2.in' })
+          .to(obj, { s: 1, duration: 0.12, ease: 'power2.out' });
+      }
+
+      function updateWaves(timeSec) {
+        if (!wavesOn) return;
+        const buildWave = (amp, freq, speed, baseY) => {
+          let d = `M 0 300 L 0 ${baseY}`;
+          const segs = 36;
+          for (let i = 0; i <= segs; i++) {
+            const x = (i / segs) * 1440;
+            const y = baseY + Math.sin((i / segs) * Math.PI * freq + timeSec * speed) * amp
+                            + Math.sin((i / segs) * Math.PI * (freq * 1.9) - timeSec * speed * 0.7) * (amp * 0.35);
+            d += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+          }
+          d += ' L 1440 300 Z';
+          return d;
+        };
+        waveBackPath.setAttribute('d', buildWave(14, 4, 1.8 * Math.max(0.4, globalSpeed), 120));
+        waveFrontPath.setAttribute('d', buildWave(18, 5, 2.4 * Math.max(0.4, globalSpeed), 175));
+      }
+
+      function tick(time, deltaMs) {
+        const dt = Math.min(0.05, (deltaMs || 16.67) / 1000);
+        if (!paused) {
+          t += dt * globalSpeed;
+          blinkTimer -= dt;
+          if (blinkTimer <= 0) {
+            triggerBlink();
+            blinkTimer = 2.8 + Math.random() * 3.0;
+          }
+        }
+
+        const strokeFreq = 2.4;
+        const basePhase = t * strokeFreq;
+
+        // --------------------------------------------------------------
+        // 1. ANIMATE ROWING TEAM (rowing-team-animated.svg)
+        // --------------------------------------------------------------
+        if (activeView === 'team' || activeView === 'both') {
+          const bobY = evalCtrl('teamBob', Math.sin(basePhase));
+          const rockDeg = evalCtrl('teamBoatRock', Math.sin(basePhase - 0.55));
+
+          if (team.scene) {
+            team.scene.el.setAttribute('transform', `translate(0, ${bobY.toFixed(2)})`);
+          }
+          rot(team.boat, rockDeg);
+
+          const staggerRad = (state.teamPhaseOffset.val * Math.PI) / 180;
+          const oarKeys = ['teamOar1', 'teamOar2', 'teamOar3'];
+
+          team.rowers.forEach((r, idx) => {
+            const p = basePhase - idx * staggerRad;
+            const s = Math.sin(p);
+            const c = Math.cos(p);
+
+            const oarAngle = evalCtrl(oarKeys[idx], s);
+            rot(team.oars[idx], oarAngle);
+
+            const bodyAngle = evalCtrl('teamRowersBody', -s * 0.85);
+            const headAngle = evalCtrl('teamRowersHead', c * 0.75);
+            const raisedAngle = evalCtrl('teamRowersRaised', s * 0.9);
+            const fwdAngle = evalCtrl('teamRowersFwd', s * 0.85);
+
+            rot(r.body, bodyAngle);
+            rot(r.head, headAngle);
+            rot(r.raisedArm, raisedAngle);
+            rot(r.fwdArm, fwdAngle);
+
+            // Keep gripping hands synced smoothly with oar rotation!
+            rot(r.gripHand, oarAngle * 0.85);
+            const upperShiftX = Math.sin((oarAngle * Math.PI) / 180) * 185;
+            const upperShiftY = (1 - Math.cos((oarAngle * Math.PI) / 180)) * 55;
+            if (r.upperHand) {
+              r.upperHand.el.setAttribute('transform', `translate(${upperShiftX.toFixed(1)}, ${upperShiftY.toFixed(1)})`);
+            }
+            if (r.eyes) {
+              r.eyes.el.setAttribute(
+                'transform',
+                `translate(${r.eyes.px} ${r.eyes.py}) scale(1 ${blinkScaleY.toFixed(3)}) translate(${-r.eyes.px} ${-r.eyes.py})`
+              );
+            }
+          });
+
+          // Captain / Leader at Bow
+          rot(team.leader.body, evalCtrl('leaderBody', Math.sin(basePhase - 0.4)));
+          rot(team.leader.pointArm, evalCtrl('leaderPointArm', Math.sin(basePhase * 1.0 + 0.4)));
+          rot(team.leader.bentArm, evalCtrl('leaderBentArm', Math.cos(basePhase)));
+          rot(team.leader.head, evalCtrl('leaderHead', Math.sin(basePhase * 1.0 - 0.2)));
+          rot(team.leader.legs, evalCtrl('leaderLegs', -Math.sin(basePhase - 0.4)));
+          if (team.leader.eyes) {
+            team.leader.eyes.el.setAttribute(
+              'transform',
+              `translate(${team.leader.eyes.px} ${team.leader.eyes.py}) scale(1 ${blinkScaleY.toFixed(3)}) translate(${-team.leader.eyes.px} ${-team.leader.eyes.py})`
+            );
+          }
+        }
+
+        // --------------------------------------------------------------
+        // 2. ANIMATE SOLO ROWER (boat-no-waves.svg)
+        // --------------------------------------------------------------
+        if (activeView === 'solo' || activeView === 'both') {
+          const sp = basePhase * 0.92;
+          const sBob = evalCtrl('soloBob', Math.sin(sp));
+          const sRock = evalCtrl('soloBoatRock', Math.sin(sp - 0.5));
+          const sOar = evalCtrl('soloOar', Math.sin(sp));
+          const sLean = evalCtrl('soloPersonLean', -Math.sin(sp) * 0.85);
+          const sHead = evalCtrl('soloHeadNod', Math.cos(sp) * 0.85);
+          const sFArm = evalCtrl('soloFrontArm', Math.sin(sp));
+          const sBArm = evalCtrl('soloBackArm', Math.sin(sp + 0.15));
+
+          if (solo.rig) {
+            solo.rig.el.setAttribute('transform', `translate(0, ${sBob.toFixed(2)}) rotate(${sRock.toFixed(2)} ${solo.rig.px} ${solo.rig.py})`);
+          }
+          rot(solo.oar, sOar);
+          rot(solo.person, sLean);
+          rot(solo.head, sHead);
+          rot(solo.frontArm, sFArm);
+          rot(solo.backArm, sBArm);
+          if (solo.eyes) {
+            solo.eyes.el.setAttribute(
+              'transform',
+              `translate(${solo.eyes.px} ${solo.eyes.py}) scale(1 ${blinkScaleY.toFixed(3)}) translate(${-solo.eyes.px} ${-solo.eyes.py})`
+            );
+          }
+        }
+
+        updateWaves(t);
+      }
+
+      // ================================================================
+      // PRESETS & VIEW SWITCHING
+      // ================================================================
+      function applyPreset(name) {
+        state = defaultState();
+        if (name === 'sprint') {
+          globalSpeed = 1.9;
+          state.teamOar1.val = state.teamOar2.val = state.teamOar3.val = 24;
+          state.teamRowersBody.val = 14;
+          state.teamBoatRock.val = 4.5;
+          state.leaderPointArm.val = 18;
+          state.soloOar.val = 26;
+          state.soloPersonLean.val = 13;
+        } else if (name === 'choppy') {
+          globalSpeed = 1.25;
+          state.teamBob.val = 28;
+          state.teamBoatRock.val = 7.5;
+          state.teamPhaseOffset.val = 28;
+          state.soloBob.val = 14;
+          state.soloBoatRock.val = 9;
+        } else if (name === 'manual') {
+          globalSpeed = 0.0;
+          for (const cfg of Object.values(state)) {
+            cfg.auto = false;
+            cfg.val = 0;
+          }
+        } else {
+          globalSpeed = 1.0;
+        }
+        $('globalSpeed').value = String(Math.round(globalSpeed * 100));
+        $('speedReadout').textContent = `${globalSpeed.toFixed(1)}×`;
+        buildInspector();
+      }
+
+      function setView(view) {
+        activeView = view;
+        $('card-team').classList.toggle('hidden', view === 'solo');
+        $('card-solo').classList.toggle('hidden', view === 'team');
+        buildInspector();
+      }
+
+      // Wire topbar & inspector controls
+      document.querySelectorAll('#view-seg button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#view-seg button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          setView(btn.dataset.view);
+        });
+      });
+
+      document.querySelectorAll('#presetRow button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#presetRow button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyPreset(btn.dataset.preset);
+        });
+      });
+
+      $('globalSpeed').addEventListener('input', (e) => {
+        globalSpeed = Number(e.target.value) / 100;
+        $('speedReadout').textContent = `${globalSpeed.toFixed(1)}×`;
+      });
+
+      const btnPlay = $('btn-play');
+      btnPlay.addEventListener('click', () => {
+        paused = !paused;
+        btnPlay.textContent = paused ? '▶ Play' : '⏸ Pause';
+      });
+
+      const btnWaves = $('btn-waves');
+      btnWaves.addEventListener('click', () => {
+        wavesOn = !wavesOn;
+        $('stage').classList.toggle('no-waves', !wavesOn);
+        btnWaves.classList.toggle('active', wavesOn);
+        btnWaves.textContent = wavesOn ? '🌊 Waves On' : '🌊 Waves Off';
+      });
+
+      $('btn-reset').addEventListener('click', () => {
+        document.querySelectorAll('#presetRow button').forEach((b) => b.classList.toggle('active', b.dataset.preset === 'cruise'));
+        applyPreset('cruise');
+        paused = false;
+        btnPlay.textContent = '⏸ Pause';
+      });
+
+      // Init
+      buildInspector();
+      updateWaves(0);
+
+      if (window.gsap) {
+        gsap.ticker.add(tick);
+      } else {
+        let last = performance.now();
+        const raf = (now) => {
+          tick(now / 1000, now - last);
+          last = now;
+          requestAnimationFrame(raf);
+        };
+        requestAnimationFrame(raf);
+      }
+    })();
+  </script>
+</body>
+</html>
